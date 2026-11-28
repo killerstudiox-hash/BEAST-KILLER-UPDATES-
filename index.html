@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.5', GAME_NOTES='DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.6', GAME_NOTES='CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -346,7 +346,8 @@ function openUpdate(j){ j=j||GH.latest; if(!j) return; const old=document.queryS
 const DIFFS=[{n:'EASY',l:.1,agg:.65,block:0,dmg:.8},{n:'MEDIUM',l:.4,agg:1,block:.02,dmg:1},{n:'HARD',l:.62,agg:1.15,block:.05,dmg:1},
   {n:'VERY HARD',l:.82,agg:1.3,block:.09,dmg:1.05},{n:'BEAST HARD',l:1,agg:1.5,block:.14,dmg:1.12},{n:'GOD HARD',l:1.15,agg:1.8,block:.22,dmg:1.25}];
 const GFX=['AUTO','LOW','MEDIUM','HIGH'], ROUNDS=[1,3,5,7];
-const SET={diff:1,gfx:0,rounds:1,fx:0,flash:0,slow:0,replay:0,mblur:0,fps:0};
+const SET={diff:1,gfx:0,rounds:1,fx:0,flash:0,slow:0,replay:0,mblur:0,fps:0,cam:0};
+const CAMS=['NORMAL','CLOSE','FAR'];      // fight camera zoom
 const FPS_LIST=[0,30,60,120,144,165,200,240,360];      // 0 = as fast as your monitor goes
 let MON_HZ=60;                                            // measured refresh rate of this monitor
 const fpsCap=()=>FPS_LIST[SET.fps]||0;      // fx / flash: 0 = ON, 1 = OFF try{ Object.assign(SET,JSON.parse(localStorage.getItem('bk_settings')||'{}')); }catch(e){}
@@ -1840,9 +1841,9 @@ function sceneMenu(skipTitle){
   }
   function openOptions(){
     controls=false; sfx('tigerclaw',.5);
-    const box=div('opts'); box.classList.add('big'); const rows=[['MUSIC','music'],['SOUND FX','sfx'],['AI DIFFICULTY','diff'],['GRAPHICS','gfx'],['FRAME RATE','fps'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['SLOW MOTION','slow'],['REPLAYS','replay'],['MOTION BLUR','mblur'],['ROUNDS','rounds'],['CONTROLLER','pad'],['GAME UPDATES','upd']]; let sel=0;
+    const box=div('opts'); box.classList.add('big'); const rows=[['MUSIC','music'],['SOUND FX','sfx'],['AI DIFFICULTY','diff'],['GRAPHICS','gfx'],['FRAME RATE','fps'],['CAMERA ZOOM','cam'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['SLOW MOTION','slow'],['REPLAYS','replay'],['MOTION BLUR','mblur'],['ROUNDS','rounds'],['CONTROLLER','pad'],['GAME UPDATES','upd']]; let sel=0;
     const h=document.createElement('h2'); h.textContent='SETTINGS'; box.appendChild(h);
-    const CH={diff:DIFFS.map(d=>d.n),gfx:GFX,fps:FPS_LIST.map(v=>v?v+' FPS':'MAX'),fx:['ON','OFF'],flash:['ON','OFF'],slow:['ON','OFF'],replay:['ON','OFF'],mblur:['ON','OFF'],rounds:ROUNDS.map(r=>r===1?'1 ROUND':'BEST OF '+r)};
+    const CH={diff:DIFFS.map(d=>d.n),gfx:GFX,fps:FPS_LIST.map(v=>v?v+' FPS':'MAX'),cam:CAMS,fx:['ON','OFF'],flash:['ON','OFF'],slow:['ON','OFF'],replay:['ON','OFF'],mblur:['ON','OFF'],rounds:ROUNDS.map(r=>r===1?'1 ROUND':'BEST OF '+r)};
     const els=rows.map(([lab,key])=>{ const r=div('orow',box); const l=document.createElement('b'); l.textContent=lab; r.appendChild(l);
       if(key==='music'||key==='sfx'){ const bar=div('obar',r); for(let i=0;i<10;i++) div('',bar); const v=document.createElement('span'); r.appendChild(v); return {r,bar,v,key}; }
       if(key==='fs'){ const lt=div('oarr',r); lt.textContent='◀'; const c=div('ochoice',r); const rt=div('oarr',r); rt.textContent='▶'; [lt,c,rt].forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); toggleFS(); }); return {r,c,key}; }
@@ -4268,14 +4269,17 @@ function sceneFight(o){
       const step=dd=>{ let i=mlSel; do{ i=(i+dd+ML.length)%ML.length; }while(ML[i].h); mlSel=i; playDemo(i); };
       if(nav==='up') step(-1); else if(nav==='down') step(1); else if(nav==='ok') playDemo(mlSel); else if(nav==='left') swapBeast(-1); else if(nav==='right') swapBeast(1); };
     later(2600,()=>playDemo(mlSel)); }
+  function paintCam(){ const e=pauseEl&&pauseEl.querySelector('.camLbl'); if(e) e.textContent=(isTouch?'Tap':'C')+' — camera zoom:  ◀ '+CAMS[SET.cam|0]+' ▶'; }
+  function cycleCam(){ SET.cam=((SET.cam|0)+1)%CAMS.length; saveSet(); paintCam(); sfx('tigerclaw',.4,1.2); }
   function togglePause(){
     if(phase==='over') return; paused=!paused;
     if(paused){ pauseEl=div('layer',stage); div('shade',pauseEl); const a=announce('PAUSED',110,0,240); pauseEl.appendChild(a);
       const t=text(isTouch?'Tap the timer to resume':'P — resume   ·   Esc — quit to beast select',0,400,1280,40,24,'#fff',pauseEl); t.style.textShadow='2px 2px 0 #000';
+      const ct=text('',0,450,1280,36,22,'#ffd040',pauseEl); ct.classList.add('camLbl'); ct.style.textShadow='2px 2px 0 #000'; ct.style.pointerEvents='auto'; ct.style.cursor='pointer'; ct.onclick=e=>{ e.stopPropagation(); cycleCam(); }; paintCam();
       if(isTouch){ const q=text('QUIT',560,470,160,60,30,'#ffb000',pauseEl); q.style.pointerEvents='auto'; q.style.cursor='pointer'; q.onclick=()=>{ stopMusic(); wipe(()=>sceneSelect(o.mode)); }; }
     } else pauseEl.remove();
   }
-  S.fight=true; S.onKey=(k,nav)=>{ if(mlKey){ mlKey(k,nav); return; } if(online){ if(k==='escape'&&phase!=='over'){ netQuit(); } return; } if(cine){ if(nav==='ok'||k==='escape') skipCine(); return; } if(k==='p') togglePause(); else if(k==='escape'){ if(o.rankq){ stopMusic(); wipe(()=>sceneRankQ(o.p1)); } else if(o.lobby){ stopMusic(); wipe(()=>sceneLobby(o.p1)); } else if(paused||practice){ stopMusic(); wipe(()=>sceneSelect(o.mode)); } else togglePause(); } };
+  S.fight=true; S.onKey=(k,nav)=>{ if(mlKey){ mlKey(k,nav); return; } if(online){ if(k==='escape'&&phase!=='over'){ netQuit(); } return; } if(cine){ if(nav==='ok'||k==='escape') skipCine(); return; } if(paused&&(k==='c'||k==='y')){ cycleCam(); return; } if(k==='p') togglePause(); else if(k==='escape'){ if(o.rankq){ stopMusic(); wipe(()=>sceneRankQ(o.p1)); } else if(o.lobby){ stopMusic(); wipe(()=>sceneLobby(o.p1)); } else if(paused||practice){ stopMusic(); wipe(()=>sceneSelect(o.mode)); } else togglePause(); } };
   if(online||o.lobby){ S.voiceKey=true; VOICE.chip(hud); }
   if(o.rankq){ const lt=text('',0,160,1280,28,18,'#ffe9a8'); lt.style.textShadow='2px 2px 0 #000'; lt.style.zIndex=8; const upd=()=>{ lt.textContent='🔎 RANKED: '+RANKQ.status+'  ·  the match starts automatically  ·  Esc: search screen'; }; upd(); every(500,upd); }
   if(o.lobby){ const lt=text('',0,160,1280,28,18,'#ffe9a8'); lt.style.textShadow='2px 2px 0 #000'; lt.style.zIndex=8; LOBBY.setStatus('practice');
@@ -4882,7 +4886,7 @@ function sceneFight(o){
       tz=grow?.4:.47; tx=grow?g.x:o2.x-g.face*560; ty=GROUND-292/tz+(grow?-60:0); k=.16; }
     else if(P.some(f=>f.state==='attack'&&(f.mv.liftBldg||f.mv.carSmash))||projs.some(p=>p.bldg)){ tz=.78; tx=mid; ty=GROUND-292/tz-60; k=.1; }
     else if(P.some(f=>f.state==='attack'&&f.mv.closeCam&&f.hitsLanded>0)){ const air=Math.min(0,P[0].y,P[1].y); tz=air<-120?1.3:1.7; tx=mid; ty=GROUND-292/tz-30+air*.5; k=.09; }
-    else { const air=Math.min(0,P[0].y,P[1].y); tz=clamp(1.62-dist/1150+air/650,1.0,1.48); tx=clamp(mid,640/tz-20,1280-640/tz+20);
+    else { const air=Math.min(0,P[0].y,P[1].y), cz=SET.cam|0; tz=cz===1?clamp(1.86-dist/1150+air/650,1.2,1.72):cz===2?clamp(1.36-dist/1150+air/650,1.0,1.16):clamp(1.62-dist/1150+air/650,1.0,1.48); tx=clamp(mid,640/tz-20,1280-640/tz+20);
       ty=GROUND-292/tz+air*.32; }
     if(movesM&&!cine&&!TTF) tx-=230/tz;                       // leave room for the move list on the left
     cam.x+=(tx-cam.x)*k; cam.y+=(ty-cam.y)*k; cam.z+=(tz-cam.z)*k*.7;
