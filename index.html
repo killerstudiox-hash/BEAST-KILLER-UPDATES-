@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.7', GAME_NOTES='CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.8', GAME_NOTES='CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -319,7 +319,7 @@ const GH={ latest:null,
   async launch(sha,v,go){ this.why=''; const bases=[`https://rawcdn.githack.com/${UPDATE_REPO}/${sha}/`,`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${sha}/`];
     for(const b of bases){ try{ const r=await fetch(b+'index.html'); if(!r.ok) continue; let h=await r.text(); if(!/GAME_VERSION/.test(h)) continue;
         try{ localStorage.setItem('bk_live',JSON.stringify({sha,v,base:b})); }catch(e){}
-        h=h.replace(/<head([^>]*)>/i,`<head$1><base href="${b}"><script>window.BK_LIVE=${JSON.stringify(sha)};window.BK_GO=${go?1:0};<\/script>`);
+        h=h.replace(/<head([^>]*)>/i,`<head$1><base href="${b}"><script>window.BK_LIVE=${JSON.stringify(sha)};window.BK_GO=${go?1:0};try{ if(parent!==window&&parent.navigator.getGamepads){ const own=navigator.getGamepads?navigator.getGamepads.bind(navigator):()=>[], up=parent.navigator.getGamepads.bind(parent.navigator); navigator.getGamepads=()=>{ let a=[]; try{ a=[...own()].filter(Boolean); }catch(e){} return a.length?own():up(); }; } }catch(e){}<\/script>`);
         const host=window.BK_LIVE&&window.parent!==window&&window.parent.bkMount?window.parent:window; host.bkMount(h); return true; }catch(e){ this.why='Download blocked ('+String(e.message||e).slice(0,60)+')'; } }
     this.why=this.why||'Couldn’t download the new game files from GitHub.'; return false; },
   async update(){ if(/github\.io$/.test(location.hostname)){ location.reload(); return true; } const sha=await this.sha(); return this.launch(sha,(this.latest||{}).version,1); } };
@@ -327,7 +327,11 @@ const GH={ latest:null,
 window.bkMount=html=>{ window.BK_HANDOFF=true; try{ stopMusic(); }catch(e){} try{ PAD.learn=true; }catch(e){}
   document.body.innerHTML=''; Object.assign(document.body.style,{margin:0,overflow:'hidden',background:'#000'});
   const f=document.createElement('iframe'); f.setAttribute('allow','fullscreen; autoplay; gamepad'); f.allowFullscreen=true;
-  Object.assign(f.style,{position:'fixed',left:0,top:0,width:'100vw',height:'100vh',border:0}); f.srcdoc=html; document.body.appendChild(f); f.onload=()=>{ try{ f.focus(); f.contentWindow.focus(); }catch(e){} }; };
+  Object.assign(f.style,{position:'fixed',left:0,top:0,width:'100vw',height:'100vh',border:0}); f.srcdoc=html; document.body.appendChild(f);
+  const grab=()=>{ try{ f.focus(); f.contentWindow.focus(); }catch(e){} }; f.onload=grab;
+  const fwd=e=>{ e.stopImmediatePropagation(); e.preventDefault(); try{ const w=f.contentWindow; if(!w) return; grab();
+      w.dispatchEvent(new w.KeyboardEvent(e.type,{key:e.key,code:e.code,repeat:e.repeat,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,bubbles:true,cancelable:true})); }catch(err){} };
+  ['keydown','keyup'].forEach(t=>addEventListener(t,fwd,true)); addEventListener('pointerdown',grab,true); addEventListener('focus',grab); };
 function openUpdate(j){ j=j||GH.latest; if(!j) return; const old=document.querySelector('.updbox'); if(old) old.remove();
   const ov=div('opts'); ov.classList.add('big','updbox'); ov.style.zIndex=60; ov.style.top='120px';
   const h=document.createElement('h2'); h.textContent='⬆ UPDATE AVAILABLE'; ov.appendChild(h);
@@ -1878,7 +1882,7 @@ function sceneMenu(skipTitle){
     const rowsBox=div('',box);
     const CH={diff:DIFFS.map(d=>d.n),gfx:GFX,fps:FPS_LIST.map(v=>v?v+' FPS':'MAX'),cam:CAMS,fx:['ON','OFF'],flash:['ON','OFF'],slow:['ON','OFF'],replay:['ON','OFF'],mblur:['ON','OFF'],rounds:ROUNDS.map(r=>r===1?'1 ROUND':'BEST OF '+r)};
     const desc=div('sdesc',box), dtxt=div('',desc), notes=div('ohint onotes',desc);
-    const hint=div('shint',box); hint.textContent=isTouch?'Tap a tab or a setting · tap outside to close':'W / S  choose     A / D  change     Q / E or LB / RB  tab     Esc  close';
+    const hint=div('shint',box); hint.textContent=isTouch?'Tap a tab or a setting · tap outside to close':'W / S  choose     A / D  change     Q / E or LB / RB  tab     Esc or B  close';
     let els=[];
     const toggleFS=()=>{ try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(p&&p.catch) p.catch(()=>toast('Fullscreen is blocked on this page — press F11 instead')); } }catch(e){ toast('Fullscreen is blocked on this page — press F11 instead'); } sfx('tigerclaw',.4); setTimeout(show,300); };
     const change=(key,d)=>{ const n=CH[key].length; SET[key]=(SET[key]+d+n)%n; saveSet(); if(key==='gfx') applyGfx(); show(); sfx('tigerclaw',.4);
@@ -3768,7 +3772,7 @@ function sceneFight(o){
   }
 
   // round control
-  let round=1,time=60,frame=0,phase='intro',paused=false,pauseEl=null,hitstop=0,slowmo=0,shake=0,cam={x:640,y:430,z:1.3},cine=null,introDone=false;
+  let round=1,time=60,frame=0,phase='intro',paused=false,pauseEl=null,hitstop=0,slowmo=0,shake=0,cam={x:640,y:430,z:1.3},camWallZ=99,cine=null,introDone=false;
   function announce(txt,size=120,ms=1200,top=250){ const a=div('announce ann-in',stage); a.textContent=txt; a.style.fontSize=size+'px'; a.style.top=top+'px';
     if(ms) setTimeout(()=>{ a.classList.add('ann-out'); setTimeout(()=>a.remove(),320); },ms); return a; }
   // ======== STAGE WEAPONS: things drop onto the stage — walk over one to pick it up, J to use it
@@ -4904,7 +4908,7 @@ function sceneFight(o){
       if(practice&&i===0) f.meter=100;
       if(practice&&tagM&&i===1&&phase==='fight'){ const bn=benchOf(1); if(bn.hp<100) bn.hp=Math.min(100,bn.hp+.5); }
     });
-    const half=640/cam.z, lo=cine?80:Math.max(80,cam.x-half+60), hi=cine?1200:Math.min(1200,cam.x+half-60); TORP_LO=lo; TORP_HI=hi;
+    const half=640/Math.min(cam.z,camWallZ), lo=cine?80:Math.max(80,cam.x-half+60), hi=cine?1200:Math.min(1200,cam.x+half-60); TORP_LO=lo; TORP_HI=hi;
     const edge=f=>['juggle','down','ko','rise'].includes(f.state)?150:0;
     const bx=P.map(f=>f.x); P.forEach(f=>f.x=clamp(f.x,lo+edge(f),hi-edge(f)));
     P.forEach((f,q)=>{ if(f.blast){ f.y=f.blastY; f.vy=0; f.x=bx[q]; } });
@@ -4918,14 +4922,15 @@ function sceneFight(o){
     // camera
     const bl=P.findIndex(f=>f.blast), mid=bl<0?(P[0].x+P[1].x)/2:P[1-bl].x, dist=bl<0?Math.abs(d):300;
     // camera: frames both beasts close up and glides smoothly (cinematics push in on one beast)
-    let tx,ty,tz,k=.07;
+    let tx,ty,tz,k=.07; camWallZ=99;
     if(TTF&&!cine){ const c=ttfCam(); tx=c.x; ty=c.y; tz=c.z; k=c.k; }
     else if(cine){ const f=P[cine.list[cine.i].who]; tz=1.72; tx=f.x+f.face*60; ty=GROUND+f.y*.5-f.pup.bh*SCALE*.56; k=.1; }
     else if(P.some(f=>f.state==='attack'&&f.mv.giant&&f.t<f.mv.start+f.mv.active+12)){ const g=P.find(f=>f.state==='attack'&&f.mv.giant), o2=P[1-g.side], grow=g.t<g.mv.start+3;
       tz=grow?.4:.47; tx=grow?g.x:o2.x-g.face*560; ty=GROUND-292/tz+(grow?-60:0); k=.16; }
     else if(P.some(f=>f.state==='attack'&&(f.mv.liftBldg||f.mv.carSmash))||projs.some(p=>p.bldg)){ tz=.78; tx=mid; ty=GROUND-292/tz-60; k=.1; }
     else if(P.some(f=>f.state==='attack'&&f.mv.closeCam&&f.hitsLanded>0)){ const air=Math.min(0,P[0].y,P[1].y); tz=air<-120?1.3:1.7; tx=mid; ty=GROUND-292/tz-30+air*.5; k=.09; }
-    else { const air=Math.min(0,P[0].y,P[1].y), cz=SET.cam|0; tz=cz===1?clamp(1.86-dist/1150+air/650,1.2,1.72):cz===2?clamp(1.36-dist/1150+air/650,1.0,1.16):clamp(1.62-dist/1150+air/650,1.0,1.48); tx=clamp(mid,640/tz-20,1280-640/tz+20);
+    else { const air=Math.min(0,P[0].y,P[1].y), cz=SET.cam|0, nz=clamp(1.62-dist/1150+air/650,1.0,1.48); camWallZ=nz;
+      tz=cz===1?Math.max(nz,Math.min(clamp(1.86-dist/1150+air/650,1.2,1.72),1280/(dist+380))):cz===2?clamp(1.36-dist/1150+air/650,1.0,1.16):nz; tx=clamp(mid,640/tz-20,1280-640/tz+20);
       ty=GROUND-292/tz+air*.32; }
     if(movesM&&!cine&&!TTF) tx-=230/tz;                       // leave room for the move list on the left
     cam.x+=(tx-cam.x)*k; cam.y+=(ty-cam.y)*k; cam.z+=(tz-cam.z)*k*.7;
