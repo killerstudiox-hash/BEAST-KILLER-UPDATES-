@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.6', GAME_NOTES='CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.7', GAME_NOTES='CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1841,41 +1841,80 @@ function sceneMenu(skipTitle){
   }
   function openOptions(){
     controls=false; sfx('tigerclaw',.5);
-    const box=div('opts'); box.classList.add('big'); const rows=[['MUSIC','music'],['SOUND FX','sfx'],['AI DIFFICULTY','diff'],['GRAPHICS','gfx'],['FRAME RATE','fps'],['CAMERA ZOOM','cam'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['SLOW MOTION','slow'],['REPLAYS','replay'],['MOTION BLUR','mblur'],['ROUNDS','rounds'],['CONTROLLER','pad'],['GAME UPDATES','upd']]; let sel=0;
+    if(!document.getElementById('set2Css')){ const st=document.createElement('style'); st.id='set2Css'; st.textContent=`
+      .opts.set2{left:290px;top:36px;width:700px;height:648px;padding:22px 30px 18px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;
+        background:linear-gradient(180deg,#1c170c,#0a0906);box-shadow:0 0 0 3px #000,0 0 0 2000px rgba(0,0,0,.55),0 0 40px rgba(255,140,0,.45)}
+      .set2 h2{font-size:36px;margin:0 0 14px;letter-spacing:2px}
+      .stabs{display:flex;gap:6px;background:rgba(0,0,0,.55);border:2px solid #6a4a14;border-radius:13px;padding:5px;margin-bottom:18px}
+      .stab{flex:1;text-align:center;padding:10px 0;border-radius:9px;font:900 15px 'Arial Black',Impact,sans-serif;color:#b9a989;letter-spacing:1.5px;cursor:pointer;transition:all .12s}
+      .stab:hover{color:#fff}.stab.on{background:linear-gradient(180deg,#ffd76a,#e09a1a);color:#2a1600;box-shadow:0 2px 10px rgba(255,170,40,.45)}
+      .set2 .orow{display:flex;align-items:center;gap:14px;padding:0 18px;height:50px;margin:0 0 8px;font-size:19px;opacity:.72;border-radius:12px;
+        background:rgba(255,255,255,.045);border:2px solid rgba(255,255,255,.06);box-sizing:border-box;cursor:pointer}
+      .set2 .orow.on{opacity:1;background:linear-gradient(90deg,rgba(255,170,40,.22),rgba(255,120,0,.06));border-color:#ffb000;box-shadow:0 0 14px rgba(255,170,40,.25)}
+      .set2 .orow b{flex:1;width:auto;white-space:nowrap;letter-spacing:1px}
+      .set2 .oval{width:300px;display:flex;align-items:center;gap:8px}
+      .set2 .oarr{padding:0 6px;font-size:18px;color:#ffd76a}
+      .set2 .ochoice{flex:1;text-align:center;font:900 italic 18px Arial,sans-serif;color:#ffd040;white-space:nowrap;letter-spacing:.5px}
+      .set2 .obtn{flex:1;text-align:center;padding:8px 0;border-radius:9px;background:rgba(0,0,0,.5);border:2px solid #c9952e;font:900 15px Arial,sans-serif;color:#ffd76a;white-space:nowrap;cursor:pointer}
+      .set2 .obtn.hot{background:linear-gradient(180deg,#ffd76a,#e09a1a);color:#2a1600}
+      .set2 .obar{flex:1}.set2 .obar div{height:20px}
+      .set2 .pct{width:48px;text-align:right;font:900 16px Arial,sans-serif;color:#fff}
+      .sdesc{margin-top:auto;min-height:82px;padding:12px 18px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,176,0,.3);
+        font:bold 15px Arial,sans-serif;color:#e8dcc0;text-align:center;line-height:1.45;display:flex;flex-direction:column;justify-content:center;gap:4px}
+      .sdesc small{display:block;margin-top:4px;font-size:13px;color:#bfae88}.sdesc .onotes{margin:0;font-size:13px;color:#ffe9a8}
+      .shint{margin-top:10px;white-space:pre;text-align:center;font:bold 13px Arial,sans-serif;color:#9a8c70;letter-spacing:.5px}`; document.head.appendChild(st); }
+    const box=div('opts'); box.classList.add('set2');
     const h=document.createElement('h2'); h.textContent='SETTINGS'; box.appendChild(h);
+    const TABS=[['GAMEPLAY',[['AI DIFFICULTY','diff'],['ROUNDS','rounds'],['CAMERA ZOOM','cam'],['SLOW MOTION','slow'],['REPLAYS','replay']]],
+      ['VIDEO',[['GRAPHICS','gfx'],['FRAME RATE','fps'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['MOTION BLUR','mblur']]],
+      ['AUDIO',[['MUSIC','music'],['SOUND FX','sfx']]],
+      ['SYSTEM',[['CONTROLLER','pad'],['GAME UPDATES','upd']]]];
+    const DESC={diff:'How tough the computer beasts fight.',rounds:'How many rounds win a match.',cam:'How close the camera is in fights.<small>Mid-fight: pause with P, then press C</small>',
+      slow:'Slow motion on big hits and K.O.s.',replay:'Show the K.O. replay at the end of a match.',gfx:'Quality of the 3D stages. Lower it if the game runs slow.',
+      fps:'Frame-rate limit. MAX = as fast as your monitor can go.',fs:'Fill the whole screen. (F11 works too.)',fx:'Sparks, dust and hit effects.',flash:'Bright screen flashes on big hits. Turn OFF if flashes bother you.',
+      mblur:'Blur trail on fast moves.',music:'Music volume.',sfx:'Hits, roars and menu sounds.',pad:'',upd:''};
+    let tab=0, sel=0;
+    const tabBar=div('stabs',box); const tabEls=TABS.map(([n],q)=>{ const t=div('stab',tabBar); t.textContent=n; t.onclick=ev=>{ ev.stopPropagation(); setTab(q); }; return t; });
+    const rowsBox=div('',box);
     const CH={diff:DIFFS.map(d=>d.n),gfx:GFX,fps:FPS_LIST.map(v=>v?v+' FPS':'MAX'),cam:CAMS,fx:['ON','OFF'],flash:['ON','OFF'],slow:['ON','OFF'],replay:['ON','OFF'],mblur:['ON','OFF'],rounds:ROUNDS.map(r=>r===1?'1 ROUND':'BEST OF '+r)};
-    const els=rows.map(([lab,key])=>{ const r=div('orow',box); const l=document.createElement('b'); l.textContent=lab; r.appendChild(l);
-      if(key==='music'||key==='sfx'){ const bar=div('obar',r); for(let i=0;i<10;i++) div('',bar); const v=document.createElement('span'); r.appendChild(v); return {r,bar,v,key}; }
-      if(key==='fs'){ const lt=div('oarr',r); lt.textContent='◀'; const c=div('ochoice',r); const rt=div('oarr',r); rt.textContent='▶'; [lt,c,rt].forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); toggleFS(); }); return {r,c,key}; }
-      if(key==='pad'){ const c=div('ochoice',r); c.textContent='SET UP BUTTONS'; c.onclick=ev=>{ ev.stopPropagation(); padSetup(); }; return {r,c,key}; }
-      if(key==='upd'){ const c=div('ochoice',r); c.textContent='CHECK FOR UPDATES'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; const v=document.createElement('span'); v.className='over'; v.textContent='v'+GAME_VERSION; r.appendChild(v); return {r,c,v,key}; }
-      const lt=div('oarr',r); lt.textContent='◀'; const c=div('ochoice',r); const rt=div('oarr',r); rt.textContent='▶';
-      lt.onclick=ev=>{ ev.stopPropagation(); change(key,-1); }; rt.onclick=ev=>{ ev.stopPropagation(); change(key,1); };
-      if(key==='fps'){ const v=document.createElement('span'); v.className='over'; v.style.width='104px'; v.style.fontSize='11px'; v.style.whiteSpace='nowrap'; r.appendChild(v); return {r,c,key,v}; }
-      return {r,c,key}; });
+    const desc=div('sdesc',box), dtxt=div('',desc), notes=div('ohint onotes',desc);
+    const hint=div('shint',box); hint.textContent=isTouch?'Tap a tab or a setting · tap outside to close':'W / S  choose     A / D  change     Q / E or LB / RB  tab     Esc  close';
+    let els=[];
+    const toggleFS=()=>{ try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(p&&p.catch) p.catch(()=>toast('Fullscreen is blocked on this page — press F11 instead')); } }catch(e){ toast('Fullscreen is blocked on this page — press F11 instead'); } sfx('tigerclaw',.4); setTimeout(show,300); };
     const change=(key,d)=>{ const n=CH[key].length; SET[key]=(SET[key]+d+n)%n; saveSet(); if(key==='gfx') applyGfx(); show(); sfx('tigerclaw',.4);
       if(key==='fps'&&fpsCap()>MON_HZ*1.03) toast('Your monitor runs at '+MON_HZ+' Hz — the game can\'t show more than '+MON_HZ+' FPS on it'); };
+    const checkUpdate=c=>{ c.textContent='CHECKING…'; notes.style.color=''; GH.check(true).then(j=>{ if(j){ if(GH.newer(j)){ c.textContent='⬆ UPDATE TO v'+j.version; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); openUpdate(j); }; notes.textContent='NEW: '+j.notes.slice(0,200); }
+        else { c.textContent='✓ UP TO DATE'; notes.textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES.slice(0,220); } return; }
+        c.textContent='✗ CAN’T CHECK · RETRY'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; notes.style.color='#ff9a6a'; notes.textContent=GH.why||'Couldn’t reach the update server.'; }); };
+    function build(){ rowsBox.innerHTML=''; els=TABS[tab][1].map(([lab,key],i)=>{ const r=div('orow',rowsBox); const l=document.createElement('b'); l.textContent=lab; r.appendChild(l); const w=div('oval',r);
+        r.onclick=ev=>{ ev.stopPropagation(); if(sel!==i){ sel=i; show(); sfx('tigerclaw',.2,1.4); } };
+        if(key==='music'||key==='sfx'){ const bar=div('obar',w); for(let j=0;j<10;j++){ const c=div('',bar); c.onclick=ev=>{ ev.stopPropagation(); sel=i; VOL[key]=(j+1)/10; saveVol(); show(); sfx('tigerclaw',.4); }; } const v=div('pct',w); return {r,bar,v,key}; }
+        if(key==='pad'){ const c=div('obtn',w); c.textContent='SET UP BUTTONS'; c.onclick=ev=>{ ev.stopPropagation(); padSetup(); }; return {r,c,key}; }
+        if(key==='upd'){ const c=div('obtn',w); c.textContent='CHECK FOR UPDATES'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; return {r,c,key}; }
+        const lt=div('oarr',w); lt.textContent='◀'; const c=div('ochoice',w); const rt=div('oarr',w); rt.textContent='▶';
+        if(key==='fs') [lt,c,rt].forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); sel=i; toggleFS(); });
+        else { lt.onclick=ev=>{ ev.stopPropagation(); sel=i; change(key,-1); }; rt.onclick=ev=>{ ev.stopPropagation(); sel=i; change(key,1); }; c.onclick=rt.onclick; }
+        return {r,c,key}; }); }
+    function setTab(q){ tab=(q+TABS.length)%TABS.length; sel=0; notes.textContent=''; build(); show(); sfx('tigerclaw',.3,1.1); }
+    const padTxt=()=>{ let n=0; try{ n=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(g=>g&&g.connected).length; }catch(e){}
+      return '🎮 '+(n?n+' controller'+(n>1?'s':'')+' connected':'No controller — plug one in and press a button')+'<small>Pad: X Y B A attack · RT special · RB tag · LB block<br>Keyboard: A/D/W/S move · U I J K attack · O special · L tag · H block</small>'; };
+    function show(){ tabEls.forEach((t,q)=>t.classList.toggle('on',q===tab));
+      els.forEach((e,i)=>{ e.r.classList.toggle('on',i===sel);
+        if(e.key==='fs') e.c.textContent=document.fullscreenElement?'ON':'OFF';
+        else if(e.bar){ const n=Math.round(VOL[e.key]*10); [...e.bar.children].forEach((c,j)=>c.classList.toggle('f',j<n)); e.v.textContent=n*10+'%'; }
+        else if(CH[e.key]) e.c.textContent=CH[e.key][SET[e.key]]; });
+      const k=els[sel]&&els[sel].key;
+      dtxt.innerHTML=k==='pad'?padTxt():k==='upd'?'You have version <b style="color:#ffd040">v'+GAME_VERSION+'</b>. Check GitHub for a newer one.':k==='fps'?DESC.fps+'<small style="color:'+(fpsCap()>MON_HZ*1.03?'#ff8a6a':'')+'">Your monitor: '+MON_HZ+' Hz</small>':(DESC[k]||'');
+      notes.style.display=k==='upd'&&notes.textContent?'':'none'; }
     const hzT=setInterval(()=>{ if(!box.isConnected) clearInterval(hzT); else show(); },1000);
-    const checkUpdate=c=>{ c.textContent='CHECKING…'; GH.check(true).then(j=>{ if(j){ if(GH.newer(j)){ c.textContent='⬆ UPDATE TO v'+j.version+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); openUpdate(j); }; if(j.notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+j.notes.slice(0,200); }
-        else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+')'; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } return; }
-        c.textContent='✗ CAN’T CHECK · TAP TO RETRY'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; const nb=box.querySelector('.onotes')||div('ohint onotes',box); nb.style.color='#ff9a6a'; nb.textContent=GH.why||'Couldn’t reach the update server.'; }); };
-    const checkOld=c=>{ c.textContent='CHECKING…'; CLOUD.use('db').then(db=>db?db.doc('meta/version').get():null).then(d=>{
-        const v=d&&d.exists?String((d.data()||{}).v||''):''; const notes=d&&d.exists?String((d.data()||{}).notes||'').slice(0,160):'';
-        if(v&&v!==GAME_VERSION){ c.textContent='⬇ UPDATE TO v'+v.slice(0,12)+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; if(notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+notes; }
-        else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+') · RELOAD'; c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } })
-      .catch(()=>{ c.textContent='✓ v'+GAME_VERSION+' · TAP TO RELOAD'; c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; }); };
-    const padInfo=div('ohint',box); const padUpd=()=>{ let n=0; try{ n=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(g=>g&&g.connected).length; }catch(e){} padInfo.innerHTML='🎮 CONTROLLERS: '+(n?n+' connected':'none — plug one in and press a button')+'  ·  X Y B A attack · RT special · RB tag · LB block<br>Keyboard: A/D/W/S move · U I J K attack · O special · L tag · H block'; }; padUpd(); const padT=setInterval(()=>{ if(!box.isConnected) clearInterval(padT); else padUpd(); },800);
-    const hint=div('ohint',box); hint.textContent=isTouch?'Tap to change · tap outside to close':'W/S choose · A/D change · J or Esc close';
-    const toggleFS=()=>{ try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(p&&p.catch) p.catch(()=>toast('Fullscreen is blocked on this page — press F11 instead')); } }catch(e){ toast('Fullscreen is blocked on this page — press F11 instead'); } sfx('tigerclaw',.4); setTimeout(show,300); };
-    const show=()=>els.forEach((e,i)=>{ e.r.classList.toggle('on',i===sel); if(e.key==='fs') e.c.textContent=document.fullscreenElement?'ON':'OFF';
-      if(e.key==='fps'){ const cap=fpsCap(); e.v.textContent='monitor '+MON_HZ+' Hz'; e.v.style.color=cap>MON_HZ*1.03?'#ff8a6a':''; } if(e.bar){ const n=Math.round(VOL[e.key]*10); [...e.bar.children].forEach((c,j)=>c.classList.toggle('f',j<n)); e.v.textContent=n*10+'%'; } else if(CH[e.key]) e.c.textContent=CH[e.key][SET[e.key]]; });
-    els.forEach((e,i)=>e.bar&&[...e.bar.children].forEach((c,j)=>c.onclick=ev=>{ ev.stopPropagation(); sel=i; VOL[e.key]=(j+1)/10; saveVol(); show(); sfx('tigerclaw',.4); }));
     const close=()=>{ box.remove(); opts=null; controls=true; saveVol(); };
     box.onclick=ev=>ev.stopPropagation(); setTimeout(()=>stage.addEventListener('click',close,{once:true}),0);
-    opts=(k,nav)=>{ if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+els.length)%els.length; show(); }
+    opts=(k,nav)=>{ if(k==='q'||k==='e'||k==='tab'){ setTab(tab+(k==='q'?-1:1)); return; }
+      if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+els.length)%els.length; show(); sfx('tigerclaw',.2,1.4); }
       else if(nav==='left'||nav==='right'){ const e=els[sel]; if(e.bar){ VOL[e.key]=clamp(Math.round(VOL[e.key]*10+(nav==='right'?1:-1))/10,0,1); saveVol(); show(); sfx('tigerclaw',.4); } else if(e.key==='fs') toggleFS(); else if(CH[e.key]) change(e.key,nav==='right'?1:-1); }
-      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='fs') toggleFS(); else if(nav==='ok'||nav==='back') close(); };
-    show();
+      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
+      else if(nav==='ok'&&CH[els[sel].key]) change(els[sel].key,1); else if(nav==='back') close(); };
+    build(); show();
   }
   S.onKey=(k,nav)=>{
     if(opts){ opts(k,nav); return; }
