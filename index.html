@@ -295,7 +295,49 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.2', GAME_NOTES='DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.3', GAME_NOTES='LASTEST UPDATE OF GAME Version v8.3';
+// ---------------------------------------------------------------- UPDATES FROM GITHUB
+// The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
+const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
+const vcmp=(a,b)=>{ const A=String(a).split(/[^0-9]+/).filter(Boolean).map(Number), B=String(b).split(/[^0-9]+/).filter(Boolean).map(Number);
+  for(let i=0;i<Math.max(A.length,B.length);i++){ const d=(A[i]||0)-(B[i]||0); if(d) return d>0?1:-1; } return 0; };
+const GH={ latest:null,
+  async check(force){ if(this.latest&&!force) return this.latest;
+    const tries=[`https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_BRANCH}/version.json?t=${Date.now()}`,`https://api.github.com/repos/${UPDATE_REPO}/contents/version.json?ref=${UPDATE_BRANCH}`];
+    for(const u of tries){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) continue; let j=await r.json();
+        if(j&&j.content) j=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g,'')))));
+        if(j&&j.version){ this.latest={version:String(j.version).slice(0,20),notes:String(j.notes||'').slice(0,600),date:String(j.date||'').slice(0,40)}; return this.latest; } }catch(e){} }
+    return null; },
+  newer(j){ return !!(j&&vcmp(j.version,GAME_VERSION)>0); },
+  async sha(){ const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}/commits/${UPDATE_BRANCH}`,{cache:'no-store'}); if(!r.ok) throw new Error('GitHub '+r.status); return (await r.json()).sha; },
+  // fetch the newest game from GitHub (through a CDN that serves it as a real web page) and run it
+  async launch(sha,v,go){ const bases=[`https://rawcdn.githack.com/${UPDATE_REPO}/${sha}/`,`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${sha}/`];
+    for(const b of bases){ try{ const r=await fetch(b+'index.html'); if(!r.ok) continue; let h=await r.text(); if(!/GAME_VERSION/.test(h)) continue;
+        try{ localStorage.setItem('bk_live',JSON.stringify({sha,v,base:b})); }catch(e){}
+        h=h.replace(/<head([^>]*)>/i,`<head$1><base href="${b}"><script>window.BK_LIVE=${JSON.stringify(sha)};window.BK_GO=${go?1:0};<\/script>`);
+        const host=window.BK_LIVE&&window.parent!==window&&window.parent.bkMount?window.parent:window; host.bkMount(h); return true; }catch(e){} }
+    return false; },
+  async update(){ if(/github\.io$/.test(location.hostname)){ location.reload(); return true; } const sha=await this.sha(); return this.launch(sha,(this.latest||{}).version,1); } };
+// run a game version inside this page (keeps the same saves: coins, ranks, custom beasts, settings)
+window.bkMount=html=>{ window.BK_HANDOFF=true; try{ stopMusic(); }catch(e){} try{ PAD.learn=true; }catch(e){}
+  document.body.innerHTML=''; Object.assign(document.body.style,{margin:0,overflow:'hidden',background:'#000'});
+  const f=document.createElement('iframe'); f.setAttribute('allow','fullscreen; autoplay; gamepad'); f.allowFullscreen=true;
+  Object.assign(f.style,{position:'fixed',left:0,top:0,width:'100vw',height:'100vh',border:0}); f.srcdoc=html; document.body.appendChild(f); f.onload=()=>{ try{ f.focus(); f.contentWindow.focus(); }catch(e){} }; };
+function openUpdate(j){ j=j||GH.latest; if(!j) return; const old=document.querySelector('.updbox'); if(old) old.remove();
+  const ov=div('opts'); ov.classList.add('big','updbox'); ov.style.zIndex=60; ov.style.top='120px';
+  const h=document.createElement('h2'); h.textContent='⬆ UPDATE AVAILABLE'; ov.appendChild(h);
+  const v=div('orow',ov); v.style.justifyContent='center'; v.style.fontSize='22px'; v.textContent='v'+GAME_VERSION+'  →  v'+j.version;
+  if(j.notes){ const n=div('ohint',ov); n.style.cssText='font-size:15px;color:#f3e9d2;white-space:pre-line;margin:8px 0;text-align:center'; n.textContent=j.notes; }
+  const st=div('ohint',ov); st.style.cssText='font-size:14px;text-align:center;min-height:20px;color:#ffd76a';
+  const row=div('',ov); row.style.cssText='display:flex;gap:12px;justify-content:center;margin-top:10px';
+  const mk=(t,fn)=>{ const b=div('ochoice',row); b.textContent=t; b.style.cssText='cursor:pointer;padding:10px 18px;border:2px solid #ffd040;border-radius:10px;flex:0 0 auto'; b.onclick=e=>{ e.stopPropagation(); fn(); }; return b; };
+  let busy=false; const go=async()=>{ if(busy) return; busy=true; st.textContent='Downloading the update… (keep this open)'; sfx('tigerlogo',.6);
+      try{ if(await GH.update()) return; }catch(e){} busy=false; st.textContent='Couldn’t download the update (offline?). Try again, or use DOWNLOAD FILES.'; };
+  mk('UPDATE NOW (J)',go);
+  mk('DOWNLOAD FILES',()=>{ window.open(`https://github.com/${UPDATE_REPO}/archive/refs/heads/${UPDATE_BRANCH}.zip`,'_blank'); st.textContent='Unzip it and open index.html — your saves stay.'; });
+  const close=()=>{ ov.remove(); removeEventListener('keydown',kd,true); }; mk('LATER (Esc)',close);
+  const kd=e=>{ const k=e.key.toLowerCase(); if(k==='escape'){ e.stopImmediatePropagation(); close(); } else if(k==='j'||k==='enter'){ e.stopImmediatePropagation(); go(); } };
+  addEventListener('keydown',kd,true); ov.onclick=e=>e.stopPropagation(); }
 const DIFFS=[{n:'EASY',l:.1,agg:.65,block:0,dmg:.8},{n:'MEDIUM',l:.4,agg:1,block:.02,dmg:1},{n:'HARD',l:.62,agg:1.15,block:.05,dmg:1},
   {n:'VERY HARD',l:.82,agg:1.3,block:.09,dmg:1.05},{n:'BEAST HARD',l:1,agg:1.5,block:.14,dmg:1.12},{n:'GOD HARD',l:1.15,agg:1.8,block:.22,dmg:1.25}];
 const GFX=['AUTO','LOW','MEDIUM','HIGH'], ROUNDS=[1,3,5,7];
@@ -1630,7 +1672,7 @@ function watchSpeed(dt){                       // drop to a lighter quality leve
 let lastT=performance.now();
 let _rafPrev=0, _rafD=[], _lastDraw=0;
 const HZ_STEPS=[30,48,50,60,72,75,90,100,120,144,155,160,165,170,180,200,240,280,300,360];
-function tick(now){ requestAnimationFrame(tick);
+function tick(now){ if(window.BK_HANDOFF) return; requestAnimationFrame(tick);
   if(_rafPrev&&!document.hidden){ const d=now-_rafPrev; if(d>1&&d<60){ _rafD.push(d); if(_rafD.length>90) _rafD.shift();      // measure the monitor's refresh rate
       if(_rafD.length>=30&&!fpsCap()){ const m=[..._rafD].sort((a,b)=>a-b)[_rafD.length>>1], hz=1000/m; MON_HZ=HZ_STEPS.reduce((a,b)=>Math.abs(b-hz)<Math.abs(a-hz)?b:a); } } }
   _rafPrev=now;
@@ -1639,6 +1681,11 @@ function tick(now){ requestAnimationFrame(tick);
 
 // ====================================================================== boot
 function boot(){
+  if(!window.BK_LIVE&&!/github\.io$/.test(location.hostname)){ let L=null; try{ L=JSON.parse(localStorage.getItem('bk_live')||'null'); }catch(e){}
+    if(L&&L.sha&&vcmp(L.v,GAME_VERSION)>0&&navigator.onLine!==false){ clearScene(); const g=div('gate'); const t=div('',g); t.textContent='Loading update v'+String(L.v).slice(0,12)+'…';
+      GH.launch(L.sha,L.v).then(ok=>{ if(!ok) boot2(); }).catch(()=>boot2()); return; } }
+  boot2(); }
+function boot2(){
   clearScene();
   const g=div('gate'); const t=div('',g); t.textContent='Loading…'; const bw=div('barw',g), bi=document.createElement('i'); bw.appendChild(bi);
   const load=src=>new Promise(r=>{ const s=document.createElement('script'); s.src=src; s.onload=s.onerror=r; document.head.appendChild(s); });
@@ -1652,7 +1699,7 @@ function loadImages(g,t,bw,bi){
   .then(()=>{ GLR.init(); fit();
     t.textContent='Touch the screen to continue.'; t.className='blinky'; bw.remove();
     const go=()=>{ if(PAD.gate!==go) return; PAD.gate=null; removeEventListener('keydown',go); sceneMenu(false); }; PAD.gate=go;
-    g.onclick=go; addEventListener('keydown',go,{once:true}); });
+    g.onclick=go; addEventListener('keydown',go,{once:true}); if(window.BK_GO){ window.BK_GO=0; go(); } });
 }
 addEventListener('resize',fit);
 
@@ -1755,6 +1802,9 @@ function sceneMenu(skipTitle){
     later(1000,()=>{ stopMusic(); wipe(()=>mode==='beasthub'?sceneBeastHub():mode==='store'?sceneStore():sceneSelect(mode)); });
   }
   function nextStage(){ if(!has3||stBusy) return; stBusy=true; bg3.style.opacity='0'; later(stId<0?0:900,()=>{ if(scene!==S) return; let id; do id=MSTAGES[Math.floor(Math.random()*MSTAGES.length)]; while(id===stId); stId=id; STAGE.load(id); if(STAGE.c.parentNode!==bg3) bg3.appendChild(STAGE.c); bg3.style.opacity='1'; stT=0; stBusy=false; }); }
+  let updBan=null;
+  const showUpd=j=>{ if(!GH.newer(j)||updBan||scene!==S) return; updBan=M(div('mhint')); Object.assign(updBan.style,{top:'8px',left:'24px',width:'auto',padding:'8px 16px',borderRadius:'12px',background:'linear-gradient(90deg,#d8202a,#ff7a00)',color:'#fff',font:"900 15px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20,boxShadow:'0 0 18px rgba(255,90,0,.6)'});
+    updBan.textContent='⬆ UPDATE v'+j.version+' AVAILABLE — click or press U'; updBan.onclick=e=>{ e.stopPropagation(); openUpdate(j); }; toast('⬆ Update v'+j.version+' is out — press U'); };
   function enterMenu(){
     if(has3){ temple.el.style.transition='opacity .9s'; temple.el.style.opacity='0'; nextStage(); }
     phase='menu'; logo.stop(); logo.el.remove(); shine.remove(); press.remove(); titleBand.remove();
@@ -1791,7 +1841,9 @@ function sceneMenu(skipTitle){
     const change=(key,d)=>{ const n=CH[key].length; SET[key]=(SET[key]+d+n)%n; saveSet(); if(key==='gfx') applyGfx(); show(); sfx('tigerclaw',.4);
       if(key==='fps'&&fpsCap()>MON_HZ*1.03) toast('Your monitor runs at '+MON_HZ+' Hz — the game can\'t show more than '+MON_HZ+' FPS on it'); };
     const hzT=setInterval(()=>{ if(!box.isConnected) clearInterval(hzT); else show(); },1000);
-    const checkUpdate=c=>{ c.textContent='CHECKING…'; CLOUD.use('db').then(db=>db?db.doc('meta/version').get():null).then(d=>{
+    const checkUpdate=c=>{ c.textContent='CHECKING…'; GH.check(true).then(j=>{ if(j){ if(GH.newer(j)){ c.textContent='⬆ UPDATE TO v'+j.version+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); openUpdate(j); }; if(j.notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+j.notes.slice(0,200); }
+        else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+')'; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } return; } checkOld(c); }); };
+    const checkOld=c=>{ c.textContent='CHECKING…'; CLOUD.use('db').then(db=>db?db.doc('meta/version').get():null).then(d=>{
         const v=d&&d.exists?String((d.data()||{}).v||''):''; const notes=d&&d.exists?String((d.data()||{}).notes||'').slice(0,160):'';
         if(v&&v!==GAME_VERSION){ c.textContent='⬇ UPDATE TO v'+v.slice(0,12)+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; if(notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+notes; }
         else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+') · RELOAD'; c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } })
@@ -1811,6 +1863,7 @@ function sceneMenu(skipTitle){
   }
   S.onKey=(k,nav)=>{
     if(opts){ opts(k,nav); return; }
+    if(k==='u'&&updBan&&GH.latest&&phase!=='leaving'){ openUpdate(GH.latest); return; }
     if(phase==='title'){ if(canPress){ canPress=false; phase='leaving'; sfx('tigerlogo'); press.remove(); flashScreen('#ffb000');
         logo.anim([4,6,5,7,9,8,11,12,4,4,4,14]); later(1000,enterMenu); } return; }
     if(!controls) return;
@@ -1825,6 +1878,8 @@ function sceneMenu(skipTitle){
       f.pup.draw(f.k?1135:145,662,.25,f.k?-1:1,{glow:[...hex2rgb(COLOR[f.idx]),.55]}); }); };
 
   showMenu(false);
+  later(600,()=>GH.check().then(showUpd).catch(()=>{}));
+  if(window.BK_LIVE&&!window._bkDone){ window._bkDone=1; later(1200,()=>toast('✓ Updated to v'+GAME_VERSION)); }
   if(skipTitle){ enterMenu(); playMusic('jungle',.5); return; }
   logo.anim([4,6,5,7,9,8,11,12,4,4,4,14],{done:()=>later(1000,()=>{ logo.anim([4,4,4,14,14,14],{loop:true}); canPress=true; })});
   later(600,()=>{ sfx('tigerlogo1'); later(1800,()=>playMusic('jungle',.5)); });
