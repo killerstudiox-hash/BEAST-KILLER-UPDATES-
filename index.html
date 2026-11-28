@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.4', GAME_NOTES='Small update v8.4';
+const GAME_VERSION='8.5', GAME_NOTES='DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -304,19 +304,24 @@ const vcmp=(a,b)=>{ const A=String(a).split(/[^0-9]+/).filter(Boolean).map(Numbe
 const GH={ latest:null,
   async check(force){ if(this.latest&&!force) return this.latest;
     const tries=[`https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_BRANCH}/version.json?t=${Date.now()}`,`https://api.github.com/repos/${UPDATE_REPO}/contents/version.json?ref=${UPDATE_BRANCH}`];
-    for(const u of tries){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) continue; let j=await r.json();
+    this.why=''; let net=0, codes=[];
+    for(const u of tries){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok){ codes.push(r.status); continue; } let j=await r.json();
         if(j&&j.content) j=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g,'')))));
-        if(j&&j.version){ this.latest={version:String(j.version).slice(0,20),notes:String(j.notes||'').slice(0,600),date:String(j.date||'').slice(0,40)}; return this.latest; } }catch(e){} }
+        if(j&&j.version){ this.latest={version:String(j.version).slice(0,20),notes:String(j.notes||'').slice(0,600),date:String(j.date||'').slice(0,40)}; return this.latest; } }catch(e){ net++; } }
+    if(net>=tries.length) this.why=/claude\.(ai|site)|claudeusercontent/.test(location.hostname)?'This copy runs inside Claude, which blocks GitHub. Use the downloaded game (index.html) or your GitHub Pages play link.':'Can’t reach GitHub (offline, or a blocker/firewall is stopping it).';
+    else if(codes.includes(403)||codes.includes(429)) this.why='GitHub is busy (too many checks). Try again in a few minutes.';
+    else { let pub=null; try{ const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}`); pub=r.ok; }catch(e){}
+      this.why=pub===false?`Repo “${UPDATE_REPO}” is PRIVATE or doesn’t exist. Make it PUBLIC on GitHub (Settings → Change visibility) so games can see updates.`:pub?'No version.json in the repo yet — publish once with the Update Manager (“Tell players” ticked).':'Couldn’t read the update info from GitHub.'; }
     return null; },
   newer(j){ return !!(j&&vcmp(j.version,GAME_VERSION)>0); },
-  async sha(){ const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}/commits/${UPDATE_BRANCH}`,{cache:'no-store'}); if(!r.ok) throw new Error('GitHub '+r.status); return (await r.json()).sha; },
+  async sha(){ const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}/commits/${UPDATE_BRANCH}`,{cache:'no-store'}); if(!r.ok){ this.why=r.status===404?`Repo “${UPDATE_REPO}” is PRIVATE or missing — make it PUBLIC on GitHub.`:r.status===403?'GitHub is busy. Try again in a few minutes.':'GitHub error '+r.status; throw new Error(this.why); } return (await r.json()).sha; },
   // fetch the newest game from GitHub (through a CDN that serves it as a real web page) and run it
-  async launch(sha,v,go){ const bases=[`https://rawcdn.githack.com/${UPDATE_REPO}/${sha}/`,`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${sha}/`];
+  async launch(sha,v,go){ this.why=''; const bases=[`https://rawcdn.githack.com/${UPDATE_REPO}/${sha}/`,`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${sha}/`];
     for(const b of bases){ try{ const r=await fetch(b+'index.html'); if(!r.ok) continue; let h=await r.text(); if(!/GAME_VERSION/.test(h)) continue;
         try{ localStorage.setItem('bk_live',JSON.stringify({sha,v,base:b})); }catch(e){}
         h=h.replace(/<head([^>]*)>/i,`<head$1><base href="${b}"><script>window.BK_LIVE=${JSON.stringify(sha)};window.BK_GO=${go?1:0};<\/script>`);
-        const host=window.BK_LIVE&&window.parent!==window&&window.parent.bkMount?window.parent:window; host.bkMount(h); return true; }catch(e){} }
-    return false; },
+        const host=window.BK_LIVE&&window.parent!==window&&window.parent.bkMount?window.parent:window; host.bkMount(h); return true; }catch(e){ this.why='Download blocked ('+String(e.message||e).slice(0,60)+')'; } }
+    this.why=this.why||'Couldn’t download the new game files from GitHub.'; return false; },
   async update(){ if(/github\.io$/.test(location.hostname)){ location.reload(); return true; } const sha=await this.sha(); return this.launch(sha,(this.latest||{}).version,1); } };
 // run a game version inside this page (keeps the same saves: coins, ranks, custom beasts, settings)
 window.bkMount=html=>{ window.BK_HANDOFF=true; try{ stopMusic(); }catch(e){} try{ PAD.learn=true; }catch(e){}
@@ -332,7 +337,7 @@ function openUpdate(j){ j=j||GH.latest; if(!j) return; const old=document.queryS
   const row=div('',ov); row.style.cssText='display:flex;gap:12px;justify-content:center;margin-top:10px';
   const mk=(t,fn)=>{ const b=div('ochoice',row); b.textContent=t; b.style.cssText='cursor:pointer;padding:10px 18px;border:2px solid #ffd040;border-radius:10px;flex:0 0 auto'; b.onclick=e=>{ e.stopPropagation(); fn(); }; return b; };
   let busy=false; const go=async()=>{ if(busy) return; busy=true; st.textContent='Downloading the update… (keep this open)'; sfx('tigerlogo',.6);
-      try{ if(await GH.update()) return; }catch(e){} busy=false; st.textContent='Couldn’t download the update (offline?). Try again, or use DOWNLOAD FILES.'; };
+      try{ if(await GH.update()) return; }catch(e){ GH.why=GH.why||String(e.message||e); } busy=false; st.textContent='✗ '+(GH.why||'Couldn’t download the update.')+'  You can also use DOWNLOAD FILES.'; };
   mk('UPDATE NOW (J)',go);
   mk('DOWNLOAD FILES',()=>{ window.open(`https://github.com/${UPDATE_REPO}/archive/refs/heads/${UPDATE_BRANCH}.zip`,'_blank'); st.textContent='Unzip it and open index.html — your saves stay.'; });
   const close=()=>{ ov.remove(); removeEventListener('keydown',kd,true); }; mk('LATER (Esc)',close);
@@ -571,7 +576,7 @@ const T3D={
     attr(0,P,3,gl.UNSIGNED_SHORT,true); attr(1,N,3,gl.BYTE,true); attr(2,UV,2,gl.UNSIGNED_SHORT,true); attr(3,J,4,gl.UNSIGNED_BYTE,false); attr(4,W,4,gl.UNSIGNED_BYTE,true);
     const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW); m.cpu={UV,J,W,I};
     gl.bindVertexArray(null);
-    const img=new Image(); img.src=D.tex; await img.decode(); m.img=img; m.texC={};
+    const img=new Image(); if(window.BK_LIVE&&!/^data:/.test(D.tex)) img.crossOrigin='anonymous'; img.src=D.tex; await img.decode(); m.img=img; m.texC={};
     gl.activeTexture(gl.TEXTURE0); m.tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,m.tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); this.aniso(gl);
@@ -1704,7 +1709,7 @@ function boot2(){
 }
 function loadImages(g,t,bw,bi){
   const ids=Object.keys(META); let n=0;
-  Promise.all(ids.map(id=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=()=>{ n++; bi.style.width=(n/ids.length*100)+'%'; r(); }; i.src=IMG(id); imgs[id]=i; })))
+  Promise.all(ids.map(id=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=()=>{ n++; bi.style.width=(n/ids.length*100)+'%'; r(); }; if(window.BK_LIVE&&!/^data:/.test(IMG(id))) i.crossOrigin='anonymous'; i.src=IMG(id); imgs[id]=i; })))
   .then(()=>{ GLR.init(); fit();
     t.textContent='Touch the screen to continue.'; t.className='blinky'; bw.remove();
     const go=()=>{ if(PAD.gate!==go) return; PAD.gate=null; removeEventListener('keydown',go); sceneMenu(false); }; PAD.gate=go;
@@ -1851,7 +1856,8 @@ function sceneMenu(skipTitle){
       if(key==='fps'&&fpsCap()>MON_HZ*1.03) toast('Your monitor runs at '+MON_HZ+' Hz — the game can\'t show more than '+MON_HZ+' FPS on it'); };
     const hzT=setInterval(()=>{ if(!box.isConnected) clearInterval(hzT); else show(); },1000);
     const checkUpdate=c=>{ c.textContent='CHECKING…'; GH.check(true).then(j=>{ if(j){ if(GH.newer(j)){ c.textContent='⬆ UPDATE TO v'+j.version+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); openUpdate(j); }; if(j.notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+j.notes.slice(0,200); }
-        else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+')'; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } return; } checkOld(c); }); };
+        else { c.textContent='✓ UP TO DATE (v'+GAME_VERSION+')'; (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='What’s new in v'+GAME_VERSION+': '+GAME_NOTES; } return; }
+        c.textContent='✗ CAN’T CHECK · TAP TO RETRY'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; const nb=box.querySelector('.onotes')||div('ohint onotes',box); nb.style.color='#ff9a6a'; nb.textContent=GH.why||'Couldn’t reach the update server.'; }); };
     const checkOld=c=>{ c.textContent='CHECKING…'; CLOUD.use('db').then(db=>db?db.doc('meta/version').get():null).then(d=>{
         const v=d&&d.exists?String((d.data()||{}).v||''):''; const notes=d&&d.exists?String((d.data()||{}).notes||'').slice(0,160):'';
         if(v&&v!==GAME_VERSION){ c.textContent='⬇ UPDATE TO v'+v.slice(0,12)+' NOW'; c.classList.add('hot'); c.onclick=ev=>{ ev.stopPropagation(); location.reload(); }; if(notes) (box.querySelector('.onotes')||div('ohint onotes',box)).textContent='NEW: '+notes; }
