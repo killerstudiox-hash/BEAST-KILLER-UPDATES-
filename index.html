@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.3', GAME_NOTES='LASTEST UPDATE OF GAME Version v8.3';
+const GAME_VERSION='8.4', GAME_NOTES='Small update v8.4';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1073,8 +1073,17 @@ let OWNED={}; try{ OWNED=JSON.parse(localStorage.getItem(OWNK)||'{}'); }catch(e)
 const saveCoins=()=>{ try{ localStorage.setItem(COINK,String(COINS)); localStorage.setItem(OWNK,JSON.stringify(OWNED)); }catch(e){} };
 const addCoins=n=>{ COINS=Math.max(0,COINS+n); saveCoins(); document.querySelectorAll('.coinBadge').forEach(e=>{ if(e.classList.contains('bks-coin')) e.innerHTML='<i></i>'+COINS.toLocaleString()+' BEAST COINS'; else e.textContent=COINS.toLocaleString()+' Beast Coins'; }); };
 const cosPrice=(idx,c)=>{ if(c===0) return 0; const it=COSTUMES.list(idx)[c]; if(it&&it.price) return it.price; return [0,100,250,500][c]||500; };
-const cosOwned=(idx,c)=>c===0||!!cusSpec(idx,c)||!!(OWNED[idx]&&OWNED[idx].includes(c));
-const buyCos=(idx,c)=>{ if(cosOwned(idx,c)) return 'owned'; const p=cosPrice(idx,c); if(COINS<p) return 'poor'; COINS-=p; (OWNED[idx]=OWNED[idx]||[]).push(c); saveCoins(); addCoins(0); return 'ok'; };
+const cosOwned=(idx,c)=>c===0||(c<900&&!!cusSpec(idx,c)?cusOwned():c>=900?!!cusSpec(idx,c):false)||!!(OWNED[idx]&&OWNED[idx].includes(c));
+const buyCos=(idx,c)=>{ if(cosOwned(idx,c)) return 'owned'; if(c<900&&cusSpec(idx,c)&&!cusOwned()) return 'poor'; const p=cosPrice(idx,c); if(COINS<p) return 'poor'; COINS-=p; (OWNED[idx]=OWNED[idx]||[]).push(c); saveCoins(); addCoins(0); return 'ok'; };
+// ---- DLC BEASTS are locked until you buy them in the Beast Store (DLC BEASTS tab)
+const DLC_PRICE={21:50000,20:100000,19:200000,16:350000,22:600000,15:1000000};      // Shark · Crocodile · Kangaroo · Toucan · Panda · Monkey
+const dlcPrice=i=>Math.min(1000000,Math.max(50000,DLC_PRICE[i]||500000));
+const dlcOwned=i=>!isDLC(i)||!!(OWNED.dlc&&OWNED.dlc.includes(i));
+const buyDlc=i=>{ if(dlcOwned(i)) return 'owned'; const p=dlcPrice(i); if(COINS<p) return 'poor'; COINS-=p; (OWNED.dlc=OWNED.dlc||[]).push(i); saveCoins(); addCoins(0); return 'ok'; };
+const MYROSTER=()=>ROSTER().filter(dlcOwned);
+const CUS_PRICE=10000000;
+const cusOwned=()=>!!OWNED.custom;
+const buyCustom=()=>{ if(cusOwned()) return 'owned'; if(COINS<CUS_PRICE) return 'poor'; COINS-=CUS_PRICE; OWNED.custom=1; saveCoins(); addCoins(0); return 'ok'; };
 function coinBadge(parent,x,y){ const b=text(COINS.toLocaleString()+' Beast Coins',x,y,300,34,18,'#ffd040',parent); b.classList.add('coinBadge'); b.style.textShadow='2px 2px 0 #000'; b.style.background='rgba(0,0,0,.55)'; b.style.borderRadius='17px'; return b; }
 let EGGS={}; try{ EGGS=JSON.parse(localStorage.getItem('bk_eggs')||'{}'); }catch(e){}
 EGG_COS.forEach(e=>{ e.c.egg=true; e.c.key=e.key; e.c.price={golden:1000,beast:1500,rainbow:2500}[e.key]; });
@@ -1934,6 +1943,7 @@ function storeCss(){
 }
 // ---------- CREATE A BEAST (opened from the Beast Store)
 function sceneCreate(startSlot){
+  if(!cusOwned()){ toast('🔒 Create a Beast is locked — unlock it in SHOP → CREATE A BEAST'); sceneStore(); return; }
   const S=clearScene(); const bgS=new Spr(90,642,491); bgS.el.style.filter='brightness(.28) saturate(1.2) blur(2px)'; GLR.attach(stage); div('vignette'); storeCss();
   const T=text('CREATE A BEAST',0,14,1280,70,50,'#ffd040',stage,'bigname'); T.style.textShadow='0 0 22px #ff8a00,3px 3px 0 #000'; T.style.letterSpacing='4px';
   const mk=(cls,par)=>{ const e=document.createElement('div'); e.className=cls; (par||stage).appendChild(e); return e; };
@@ -1962,7 +1972,7 @@ function sceneCreate(startSlot){
   function change(dir){ const c=CREATE[slot]; if(!c) return; const [k,,n]=rowsOf(c)[ri];
     if(n==='col'){ const q=CR_PAL.indexOf(c[k]); c[k]=CR_PAL[(Math.max(0,q)+dir+CR_PAL.length)%CR_PAL.length]; }
     else if(n==='move'){ const sl=k.slice(3), P=crPool(sl), q=P.findIndex(e=>e.k===(c.moves[sl]||null)); c.moves[sl]=P[(Math.max(0,q)+dir+P.length)%P.length].k; }
-    else if(k==='body') setBody(c,(c.body+dir+NB)%NB);
+    else if(k==='body'){ let b=c.body; for(let n=0;n<NB;n++){ b=(b+dir+NB)%NB; if(dlcOwned(b>=BL.length?CR_BODIES[b-BL.length].base:BL[b])) break; } setBody(c,b); }
     else if(k==='mvmode') c.moves=c.moves?null:crDefMoves(c.base);
     else if(typeof n==='function'){ const N=n(); c[k]=(c[k]+dir+N)%N; }
     else return; sfx('tigerclaw',.2,1.5); changed(); }
@@ -2043,7 +2053,7 @@ function sceneStore(){
   const T=text('BEAST STORE',0,14,1280,70,54,'#ffd040',stage,'bigname'); T.style.textShadow='0 0 22px #ff8a00,3px 3px 0 #000'; T.style.letterSpacing='4px';
   const mk=(cls,par)=>{ const e=document.createElement('div'); e.className=cls; (par||stage).appendChild(e); return e; };
   const coin=mk('bks bks-coin'); coin.classList.add('coinBadge'); const paintCoin=()=>{ coin.innerHTML='<i></i>'+COINS.toLocaleString()+' BEAST COINS'; };
-  const BEASTS=ROSTER().concat(bossUnlocked()?[BOSS]:[]);
+  let BEASTS=MYROSTER().concat(bossUnlocked()?[BOSS]:[]);
   let bi=0, ci=0, t=0, pop=0; const pup=new Puppet(BEASTS[0]);
   const bx=mk('bks bks-beast'), nm=mk('bks-name',bx), nav=mk('bks-nav',bx), la=mk('bks-arr l',nav), cnt=mk('bks-cnt',nav), ra=mk('bks-arr r',nav);
   la.onclick=()=>S.onKey('','left'); ra.onclick=()=>S.onKey('','right');
@@ -2051,18 +2061,18 @@ function sceneStore(){
   const panel=mk('bks bks-panel'), tabBar=mk('bks-tabs',panel), list=mk('bks-list',panel), tip=mk('bks-tip',panel);
   const hint=text(isTouch?'Tap a tab, an arrow or an item  -  tap again to buy':'A / D  change beast      W / S  choose      Q / E  tab      J  buy or wear      Esc  back',0,684,1280,30,15,'#bfae88',stage); hint.style.whiteSpace='pre';
   const back=text('BACK',24,22,120,40,20,'#fff',stage); Object.assign(back.style,{pointerEvents:'auto',cursor:'pointer',border:'2px solid #c9952e',borderRadius:'20px',background:'rgba(0,0,0,.6)',lineHeight:'36px'}); back.onclick=()=>S.onKey('escape','back');
-  let tab=0; const TABS=['COSTUMES','SKILLS','ULTRA BEAST','CREATE A BEAST'];
+  let tab=0; const TABS=['COSTUMES','SKILLS','ULTRA BEAST','CREATE A BEAST','DLC BEASTS'];
   const fmt=n=>n.toLocaleString(), ROMAN=['I','II','III','IV'];
   function rowEl(k,sel,ac){ const row=mk('bks-row'+(sel?' on':''),list); if(ac) row.style.setProperty('--ac',ac);
     row.onclick=()=>{ if(ci===k) S.onKey('j','ok'); else { ci=k; render(); sfx('tigerclaw',.2,1.4); } }; if(sel) setTimeout(()=>row.scrollIntoView({block:'nearest'}),0); return row; }
   const pill=(row,txt,cls)=>{ const p=mk('bks-pill '+cls,row); p.textContent=txt; return p; };
-  const rowsN=()=>tab===0?COSTUMES.list(BEASTS[bi]).length:tab===1?SKILLS.length+1:tab===2?ULTRA_T.length:4;
+  const rowsN=()=>tab===0?COSTUMES.list(BEASTS[bi]).length:tab===1?SKILLS.length+1:tab===2?ULTRA_T.length:tab===4?DLC_IDS.length:cusOwned()?4:5;
   const SKC={dmg:['#ff5a2a','#ffb02a'],spd:['#2ab0ff','#7ae8ff'],def:['#3ad06a','#b0ff7a']};
-  function render(){ const idx=BEASTS[bi], L=COSTUMES.list(idx), col=COLOR[idx]; paintCoin();
-    nm.textContent=NAMES[idx].toUpperCase(); nm.style.setProperty('--c',col); cnt.textContent=(bi+1)+' / '+BEASTS.length; list.innerHTML=''; pup.setChar(idx);
-    pup.costume=tab===0&&COSTUMES.vis(idx,ci)?ci:cosOf(idx); pop=1;
+  function render(){ const idx=tab===4?DLC_IDS[clamp(ci,0,DLC_IDS.length-1)]:BEASTS[bi], L=COSTUMES.list(idx), col=COLOR[idx]; paintCoin();
+    nm.textContent=NAMES[idx].toUpperCase(); nm.style.setProperty('--c',col); cnt.textContent=tab===4?(dlcOwned(idx)?'OWNED':'🔒 LOCKED'):(bi+1)+' / '+BEASTS.length; la.style.visibility=ra.style.visibility=tab===4?'hidden':''; list.innerHTML=''; pup.setChar(idx);
+    pup.costume=tab===0&&COSTUMES.vis(idx,ci)?ci:tab===4?0:cosOf(idx); pop=1;
     stats.innerHTML=SKILLS.map(([key,name])=>`<div class="bks-stat"${skOn(idx)?'':' style="opacity:.45"'}>${name} LV ${skLv(idx,key)}${skOn(idx)?'':' (OFF)'}<b>${skLv(idx,key)?(key==='def'?'-':'+'):''}${skPct(key,skLv(idx,key))}%</b></div>`).join('');
-    tabBar.innerHTML=''; TABS.forEach((tt,q)=>{ const b=mk('bks-tab'+(q===tab?' on':''),tabBar); b.textContent=tt; b.onclick=()=>{ tab=q; ci=q===0?cosOf(idx):0; render(); sfx('tigerclaw',.3,1.1); }; });
+    tabBar.innerHTML=''; TABS.forEach((tt,q)=>{ const b=mk('bks-tab'+(q===tab?' on':''),tabBar); b.textContent=tt; b.onclick=()=>{ tab=q; ci=q===0?cosOf(BEASTS[bi]):q===3&&!cusOwned()?4:0; render(); sfx('tigerclaw',.3,1.1); }; });
     if(tab===0) L.forEach((c,k)=>{ const row=rowEl(k,k===ci,col), m=mk('bks-main',row);
       if(!COSTUMES.vis(idx,k)){ row.classList.add('dim'); m.innerHTML='<div class="bks-t">SECRET COSTUME</div><div class="bks-s">Find the secret code to unlock</div>'; pill(row,'LOCKED','p-own'); return; }
       const own=cosOwned(idx,k), wear=cosOf(idx)===k, pr=cosPrice(idx,k);
@@ -2083,15 +2093,27 @@ function sceneStore(){
       pill(row,ULTRA===k+1?'ACTIVE':ULTRA>k+1?'UPGRADED':fmt(u.price),ULTRA===k+1?'p-on':ULTRA>k+1?'p-own':COINS>=u.price?'p-buy':'p-poor'); });
     if(tab===3) [0,1,2,3].forEach(k=>{ const c=CREATE[k], row=rowEl(k,k===ci,c?c.skin:'#666'), m=mk('bks-main',row);
       m.innerHTML=c?`<div class="bks-t">${c.name}</div><div class="bks-s">${NAMES[c.base]} body and moves  -  slot ${k+1}</div>`:`<div class="bks-t">SLOT ${k+1}</div><div class="bks-s">Empty  -  make a new beast here</div>`;
+      if(!cusOwned()){ row.classList.add('dim'); pill(row,'🔒 LOCKED','p-own'); return; }
       pill(row,c?'EDIT':'CREATE',c?'p-own':'p-buy'); });
-    tip.textContent=tab===3?'Make up to 4 beasts: body, size, colours, pattern, clothes, shoes, gloves and mask. Free!':tab===0?'Earn Beast Coins by playing Arcade (Beast Tower) and Ghost Mode'
+    if(tab===3&&!cusOwned()){ const row=mk('bks-row'+(ci===4?' on':''),list); list.insertBefore(row,list.firstChild); row.style.setProperty('--ac','#ffb030'); row.onclick=()=>{ if(ci===4) S.onKey('j','ok'); else { ci=4; render(); } };
+      const m=mk('bks-main',row); m.innerHTML=`<div class="bks-t">🔒 UNLOCK CREATE A BEAST</div><div class="bks-s">Make up to 4 of your own beasts and use them offline and online</div>`;
+      pill(row,fmt(CUS_PRICE),COINS>=CUS_PRICE?'p-buy':'p-poor'); }
+    if(tab===4) DLC_IDS.forEach((id,k)=>{ const row=rowEl(k,k===ci,COLOR[id]), m=mk('bks-main',row), own=dlcOwned(id), pr=dlcPrice(id);
+      m.innerHTML=`<div class="bks-t">${own?'':'🔒 '}${NAMES[id].toUpperCase()}</div><div class="bks-s">${own?'Unlocked  -  pick him on Beast Select (Q / E = DLC page)':'DLC beast  -  full moveset, own stage and costumes'}</div>`;
+      pill(row,own?'OWNED':fmt(pr),own?'p-own':COINS>=pr?'p-buy':'p-poor'); });
+    tip.textContent=tab===3&&!cusOwned()?`Create a Beast is locked. Unlock it once for ${fmt(CUS_PRICE)} Beast Coins`:tab===4?'DLC beasts are locked until you buy them. Earn Beast Coins in Arcade (Beast Tower) and Ghost Mode':tab===3?'Make up to 4 beasts: body, size, colours, pattern, clothes, shoes, gloves and mask. Free!':tab===0?'Earn Beast Coins by playing Arcade (Beast Tower) and Ghost Mode'
       :tab===1?`Skills for ${NAMES[idx]} only, offline only.   J +1    K +5    L +10`
       :'Ultra Beast works for every beast in offline modes only, never online'; }
   function act(){ const idx=BEASTS[bi];
     if(tab===0){ const L=COSTUMES.list(idx); if(!COSTUMES.vis(idx,ci)) return;
       if(cosOwned(idx,ci)){ setCos(idx,ci); sfx('tigerclaw',.5,1.2); toast(NAMES[idx]+' will now wear '+L[ci].name); }
       else { const r=buyCos(idx,ci); if(r==='ok'){ setCos(idx,ci); sfx('tigerlogo',.8,1.3); flashScreen('#ffd04070'); toast('Bought '+L[ci].name+' for '+NAMES[idx]+'!'); } else poor(); } }
+    if(tab===3&&!cusOwned()){ if(COINS<CUS_PRICE){ sfx('tigerclaw',.5,.6); toast(`Create a Beast costs ${fmt(CUS_PRICE)} Beast Coins (you have ${fmt(COINS)})`); return; }
+      if(buyCustom()==='ok'){ ci=0; sfx('tigerlogo1',1,.9); flashScreen('#ffb03090'); toast('🔓 CREATE A BEAST UNLOCKED! Make your own beast'); } render(); return; }
     if(tab===3){ const sl=ci; wipe(()=>sceneCreate(sl)); return; }
+    if(tab===4){ const id=DLC_IDS[ci]; if(id===undefined) return; if(dlcOwned(id)){ toast(NAMES[id]+' is already yours — pick him on Beast Select'); return; }
+      if(COINS<dlcPrice(id)){ sfx('tigerclaw',.5,.6); toast(`Need ${fmt(dlcPrice(id))} Beast Coins for ${NAMES[id]} (you have ${fmt(COINS)})`); return; }
+      if(buyDlc(id)==='ok'){ BEASTS=MYROSTER().concat(bossUnlocked()?[BOSS]:[]); sfx('tigerlogo1',1,.9); flashScreen(COLOR[id]+'90'); toast(`🔓 ${NAMES[id].toUpperCase()} UNLOCKED! Pick him on Beast Select`); } }
     if(tab===1){ if(ci===SKILLS.length){ setSkOn(idx,!skOn(idx)); sfx('tigerclaw',.5,skOn(idx)?1.3:.8); toast(NAMES[idx]+' skills '+(skOn(idx)?'ON':'OFF')); render(); return; } buySk(1); return; }
     if(tab===2){ const u=ULTRA_T[ci]; if(ULTRA>=ci+1){ toast('You already have this (or better)'); return; } if(COINS<u.price){ poor(); return; }
       addCoins(-u.price); ULTRA=ci+1; saveUltra(); sfx('tigerlogo1',1,.7); flashScreen('#ff202080'); toast(`ULTRA BEAST ${ROMAN[ci]} unlocked: revive with ${u.pct}% health!`); }
@@ -2105,7 +2127,8 @@ function sceneStore(){
   const poor=()=>{ sfx('tigerclaw',.5,.6); toast('Not enough Beast Coins. Play Arcade or Ghost Mode to earn more!'); };
   S.onKey=(k,nav)=>{ const idx=BEASTS[bi], n=rowsN();
     if(nav==='back'){ wipe(()=>sceneMenu(true)); return; }
-    if(k==='q'||k==='h'||k==='e'||k==='u'){ tab=(tab+((k==='e'||k==='u')?1:3))%4; ci=tab===0?cosOf(idx):0; render(); sfx('tigerclaw',.3,1.1); return; }
+    if(k==='q'||k==='h'||k==='e'||k==='u'){ tab=(tab+((k==='e'||k==='u')?1:TABS.length-1))%TABS.length; ci=tab===0?cosOf(BEASTS[bi]):tab===3&&!cusOwned()?4:0; render(); sfx('tigerclaw',.3,1.1); return; }
+    if(tab===4&&(nav==='left'||nav==='right')) return;
     if(nav==='left'||nav==='right'){ bi=(bi+(nav==='right'?1:-1)+BEASTS.length)%BEASTS.length; ci=tab===0?cosOf(BEASTS[bi]):Math.min(ci,rowsN()-1); render(); sfx('tigerclaw',.3); }
     else if(nav==='up'||nav==='down'){ ci=(ci+(nav==='down'?1:-1)+n)%n; render(); sfx('tigerclaw',.2,1.4); }
     else if(nav==='ok') act();
@@ -2182,7 +2205,7 @@ function sceneSelect(mode){
   function helpText(){ help.textContent=isTouch?'Tap a beast to choose it, tap again to lock in':(who==='p1'?'P1':'P2')+':  A/D/W/S or Arrows = move   ·   J / Enter = select   ·   Q / E or LB / RB = DLC BEASTS   ·   Esc = back'; }
   function lock(){
     const {s,name}=sideOf(); stopRoll();
-    let idx=cur-1; if(idx===RANDOM) idx=pick(ROSTER());
+    let idx=cur-1; if(idx===RANDOM) idx=pick(MYROSTER());
     if(cur-1===RANDOM) s.pup.costume=0;
     else if(!cosOwned(cur-1,s.pup.costume)){ toast('🔒 You don\'t own that costume yet — using CLASSIC'); s.pup.costume=0; }
     s.idx=idx; s.pup.setChar(idx); s.locked=true; s.roar=1.1; setName(name,idx); { const cs=cusSpec(idx,s.pup.costume); if(cs){ name.textContent=cs.name; name.style.setProperty('--c',cs.skin); } }
@@ -2211,6 +2234,9 @@ function sceneSelect(mode){
     if(k==='q'||k==='e'||k==='tab'){ setDlc(!dlc); return; }
     if(dlc&&(nav==='right'||nav==='left'||nav==='up'||nav==='down')){ if(dk===CK){ if(nav==='left') setD(CK-1,true); else if(nav==='up') setD(2,true); return; } if(nav==='right'&&(dk===2||dk===CK-1)){ setD(CK,true); return; } setD(dk+(nav==='right'?1:nav==='left'?-1:nav==='down'?3:-3),true); return; }
     if(dlc&&dk===CK&&(k==='c'||k==='l'||k==='y')){ const L=cusList(); if(L.length>1){ cusI=(cusI+1)%L.length; setD(CK,true); } return; }
+    if(nav==='ok'&&dlc&&dk!==CK&&DLC_IDS[dk]!==undefined&&!dlcOwned(DLC_IDS[dk])){ const id=DLC_IDS[dk]; sfx('tigerclaw',.6,.6); toast(`🔒 ${NAMES[id]} is locked — buy him in SHOP → DLC BEASTS for ${dlcPrice(id).toLocaleString()} Beast Coins`); return; }
+    if(nav==='ok'&&dlc&&dk===CK&&!cusOwned()){ sfx('tigerclaw',.6,.6); toast(`🔒 Custom beasts are locked — unlock CREATE A BEAST in the SHOP for ${CUS_PRICE.toLocaleString()} Beast Coins`); return; }
+    if(nav==='ok'&&dlc&&dk===CK&&cusList().length){ const c=CREATE[cusList()[cusI%cusList().length]]; if(c&&!dlcOwned(c.base)){ sfx('tigerclaw',.6,.6); toast(`🔒 This custom beast uses the ${NAMES[c.base]} body — buy ${NAMES[c.base]} in SHOP → DLC BEASTS first`); return; } }
     if(dlc&&dk===CK&&nav==='ok'&&!cusList().length){ sfx('tigerclaw',.6,.6); toast('Make a custom beast first: SHOP → CREATE A BEAST'); return; }
     if(k==='c'||k==='l'){ cycleCos(); return; }
     if(k==='v'){ buyNow(); return; }
@@ -2222,7 +2248,7 @@ function sceneSelect(mode){
     else if(nav==='ok'&&ranked&&who==='p1'){ p1=lock(); finish(); }
     else if(nav==='ok'&&mode==='moves'){ p1=lock(); SELCOS.p1=L.pup.costume; controls=false; later(900,()=>wipe(()=>sceneFight({mode:'moves',p1,p2:p1===9?0:9}))); }
     else if(nav==='ok'&&tagSel){ const side=who==='p1'?T1:T2, i0=cur-1; if(i0!==RANDOM&&side.includes(i0)){ sfx('tigerclaw',.6,.6); toast('Pick a different beast for your partner'); return; }
-      let idx=lock(); if(side.includes(idx)){ idx=pick(ROSTER().filter(q=>!side.includes(q))); const {s,name}=sideOf(); s.idx=idx; s.pup.setChar(idx); setName(name,idx); } side.push(idx);
+      let idx=lock(); if(side.includes(idx)){ idx=pick(MYROSTER().filter(q=>!side.includes(q))); const {s,name}=sideOf(); s.idx=idx; s.pup.setChar(idx); setName(name,idx); } side.push(idx);
       if(side.length===1){ toast((who==='p1'?'P1':'P2')+' — now pick your TAG PARTNER'); showPartner(who==='p1'?L2:R2,idx); const s=sideOf().s; later(500,()=>{ s.locked=false; preview(); }); return; }
       const nm=who==='p1'?nameL:nameR; later(300,()=>{ nm.textContent=NAMES[side[0]]+' & '+NAMES[side[1]]; });
       if(who==='p1'){ p1=T1[0]; if(mode==='tagvs'){ who='p2'; refresh(); helpText(); } else { ladderCache=null; cpuPick(); } } else { p2=T2[0]; finish(); } }
@@ -2257,6 +2283,10 @@ function sceneSelect(mode){
   const dlcBtn=text('DLC BEASTS',24,34,200,44,18,'#ffd040',stage); Object.assign(dlcBtn.style,{pointerEvents:'auto',cursor:'pointer',background:'rgba(0,0,0,.55)',borderRadius:'10px',border:'2px solid #c9952e',lineHeight:'40px'});
   dlcBtn.onclick=()=>{ if(controls) setDlc(!dlc); };
   const dheads=DRI.map((ri,k)=>{ const id=DLC_IDS[k], sn=DLC_SOON[k], h=new Spr(id!==undefined?SEL_HEAD[id]:sn?sn.img:'dlcq',DPOS[ri][0]-5,DPOS[ri][1]-10,stage,'shead dlcHead'); h.el.style.visibility='hidden'; h.el.style.setProperty('--g',id!==undefined?COLOR[id]:sn?sn.col:'#888'); if(id===undefined&&!sn) h.el.style.opacity=.8; return h; });      // centred in the ring's black circle
+  const dlocks=DRI.map((ri,k)=>{ const id=DLC_IDS[k]; if(id===undefined||dlcOwned(id)) return null; const b=div('',stage);
+    Object.assign(b.style,{position:'absolute',left:(DPOS[ri][0]-5-62)+'px',top:(DPOS[ri][1]-10-62)+'px',width:'124px',height:'124px',borderRadius:'50%',background:'rgba(0,0,0,.55)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
+      font:"900 14px 'Arial Black',Impact,sans-serif",color:'#ffd76a',textShadow:'2px 2px 0 #000',visibility:'hidden',zIndex:5,pointerEvents:'none'});
+    b.innerHTML='<div style="font-size:38px;line-height:44px">🔒</div>'+dlcPrice(id).toLocaleString(); return b; });
   stage.appendChild(claw.el);                                       // claw slash drawn over the pictures
   const selRing=document.createElement('div'); selRing.className='dlcSel'; selRing.style.display='none'; stage.appendChild(selRing);
   const drings=DPOS.map(([x,y])=>{ const r=new Spr(2,x,y,stage,'ring'); r.el.style.visibility='hidden'; return r; });
@@ -2266,7 +2296,7 @@ function sceneSelect(mode){
   const chead=div('',stage); Object.assign(chead.style,{position:'absolute',left:(CPOS[0]-5-62)+'px',top:(CPOS[1]-10-62)+'px',width:'124px',height:'124px',borderRadius:'50%',visibility:'hidden',zIndex:4,
     background:'radial-gradient(circle at 50% 38%,#3a2a12,#120a04 70%)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',font:"900 15px 'Arial Black',Impact,sans-serif",color:'#ffd76a',textShadow:'2px 2px 0 #000',letterSpacing:'1px',textAlign:'center',lineHeight:'17px',boxShadow:'inset 0 0 18px rgba(255,200,80,.35)'});
   const chIcon=div('',chead); chIcon.style.cssText='font-size:46px;line-height:52px;color:#fff;text-shadow:0 0 12px #ffb030,2px 2px 0 #000'; const chTxt=div('',chead);
-  const paintCHead=()=>{ const L=cusList(); chIcon.textContent=L.length?'★':'+'; chTxt.textContent=L.length?'CUSTOM':'CUSTOM\nBEAST'; chTxt.style.whiteSpace='pre-line'; if(L.length){ const c=CREATE[L[cusI%L.length]]; chead.style.boxShadow='inset 0 0 22px '+c.skin+', 0 0 14px '+c.skin; } };
+  const paintCHead=()=>{ const L=cusList(); chIcon.textContent=!cusOwned()?'🔒':L.length?'★':'+'; chTxt.textContent=!cusOwned()?'10,000,000':L.length?'CUSTOM':'CUSTOM\nBEAST'; chTxt.style.whiteSpace='pre-line'; if(L.length){ const c=CREATE[L[cusI%L.length]]; chead.style.boxShadow='inset 0 0 22px '+c.skin+', 0 0 14px '+c.skin; } };
   paintCHead();
   { const h=div('hot'); rect(h,CPOS[0]-80,CPOS[1]-80,160,160); h.style.zIndex=7; h.style.display='none'; h.classList.add('dlcHot'); h.onclick=()=>{ if(!controls||!dlc) return; if(dk!==CK) setD(CK,true); else S.onKey('x','ok'); }; }
   stage.querySelectorAll('.dlcHead').forEach(e=>stage.appendChild(e)); stage.appendChild(claw.el); stage.appendChild(selRing);
@@ -2274,7 +2304,7 @@ function sceneSelect(mode){
   const baseOnly=()=>[...rings,...heads,centerRing,demon,beastLogo].map(o=>o.el).concat([q]);
   function setDlc(on){ dlc=on; dlcBtn.textContent=on?'MAIN BEASTS':'DLC BEASTS';
     baseOnly().forEach(e=>{ e.style.visibility=on?'hidden':''; }); stage.querySelectorAll('.lk').forEach(e=>e.style.visibility=on?'hidden':'');
-    dheads.forEach(h=>h.el.style.visibility=on?'':'hidden'); drings.forEach(r=>r.el.style.visibility=on?'':'hidden'); chead.style.visibility=on?'':'hidden'; stage.querySelectorAll('.dlcHot').forEach(e=>e.style.display=on?'':'none'); sfx('tigerclaw',.3,on?1.3:1);
+    dheads.forEach(h=>h.el.style.visibility=on?'':'hidden'); dlocks.forEach(b=>{ if(b) b.style.visibility=on?'':'hidden'; }); drings.forEach(r=>r.el.style.visibility=on?'':'hidden'); chead.style.visibility=on?'':'hidden'; stage.querySelectorAll('.dlcHot').forEach(e=>e.style.display=on?'':'none'); sfx('tigerclaw',.3,on?1.3:1);
     if(on) setD(dk,false); else setCur(1,false); }
   heads.forEach((h,i)=>{ if(i===RANDOM) return; h.el.classList.add('dlcHead'); h.el.style.setProperty('--g',COLOR[i]); });
   demon.el.classList.add('dlcHead'); demon.el.style.setProperty('--g',COLOR[BOSS]);
@@ -2282,7 +2312,7 @@ function sceneSelect(mode){
   function setD(k,sound){ dk=clamp(k,0,CK);
     if(dk===CK){ const L=cusList(), {s,name}=sideOf(); stopRoll(); Object.assign(selRing.style,{left:(CPOS[0]-5-80)+'px',top:(CPOS[1]-10-80)+'px'}); claw.move(CPOS[0]-47,CPOS[1]-20);
       drings.forEach((r,q2)=>r.el.classList.toggle('on',q2===drings.length-1)); dheads.forEach(h=>h.el.classList.remove('on')); paintCHead();
-      if(!L.length){ cur=-1; s.dim=1; selRing.style.setProperty('--g','#ffb030'); name.textContent='CUSTOM BEAST'; name.style.setProperty('--c','#ffb030'); (name===nameL?movesL:movesR).textContent='Make one first: SHOP → CREATE A BEAST'; (name===nameL?cosL:cosR).textContent=''; if(sound) sfx('tigerclaw',.2); return; }
+      if(!cusOwned()||!L.length){ cur=-1; s.dim=1; selRing.style.setProperty('--g','#ffb030'); name.textContent='CUSTOM BEAST'; name.style.setProperty('--c','#ffb030'); (name===nameL?movesL:movesR).textContent=cusOwned()?'Make one first: SHOP → CREATE A BEAST':'🔒 LOCKED  ·  unlock in SHOP for '+CUS_PRICE.toLocaleString()+' coins'; (name===nameL?cosL:cosR).textContent=''; if(sound) sfx('tigerclaw',.2); return; }
       const c=CREATE[L[cusI%L.length]]; cur=c.base+1; s.dim=0; s.idx=c.base; s.pup.setChar(c.base); s.pup.costume=cusIndex(c.slot); s.pop=1; s.cusPick=true;
       selRing.style.setProperty('--g',c.skin); name.textContent=c.name; name.style.setProperty('--c',c.skin); restartAnim(name,'pop');
       (name===nameL?movesL:movesR).textContent='CUSTOM BEAST · '+crBodyName(c.body)+' body · '+(c.moves?'custom moves':NAMES[c.base]+' moves')+(L.length>1?'   ·   C / Y = next custom ('+(cusI%L.length+1)+'/'+L.length+')':'');
@@ -2294,7 +2324,8 @@ function sceneSelect(mode){
       const {s,name}=sideOf(); stopRoll(); s.dim=1; name.textContent=sn?sn.name:'COMING SOON'; name.style.setProperty('--c',col); (name===nameL?movesL:movesR).textContent=sn?'Coming soon':'New DLC beast slot'; (name===nameL?cosL:cosR).textContent=''; if(sound) sfx('tigerclaw',.2); return; }
     cur=id+1; Object.assign(selRing.style,{left:(DPOS[ri][0]-5-80)+'px',top:(DPOS[ri][1]-10-80)+'px'}); selRing.style.setProperty('--g',COLOR[id]); claw.set(SEL_CLAW[id]).move(DPOS[ri][0]+-47,DPOS[ri][1]+-20);
     drings.forEach((r,q2)=>{ r.el.classList.toggle('on',q2===ri); r.el.style.setProperty('--c',COLOR[id]); });
-    dheads.forEach((h,q2)=>h.el.classList.toggle('on',q2===dk)); if(sound) sfx('tigerclaw',.2); preview(); }
+    dheads.forEach((h,q2)=>h.el.classList.toggle('on',q2===dk)); if(sound) sfx('tigerclaw',.2); preview();
+    if(!dlcOwned(id)){ const {s,name}=sideOf(); s.dim=1; (name===nameL?movesL:movesR).textContent='🔒 LOCKED  ·  buy in SHOP → DLC BEASTS for '+dlcPrice(id).toLocaleString()+' Beast Coins'; (name===nameL?cosL:cosR).textContent=''; } }
   const refresh=()=>dlc?setD(dk,false):setCur(cur,false);
   setCur(1,false); helpText();
 }
