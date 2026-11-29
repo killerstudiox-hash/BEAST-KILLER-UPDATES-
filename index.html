@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.14', GAME_NOTES='New ONLINE LOBBY: see everyone in it and challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.15', GAME_NOTES='FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -537,6 +537,7 @@ const PAD={ prev:[{},{}], on:false, p2ok:false, learn:false, hat:{}, cfg:(()=>{ 
     pads.slice(0,2).forEach((g,i)=>{ const now=this.read(g), was=this.prev[i], M=this.map(i);
       for(const n in now){ const k=M[n]; if(!k) continue;
         if(now[n]&&!was[n]){ if(PAD.gate){ PAD.gate(); continue; } held.add(k); buf[k]=14; if(this.player(i)===0) cheatKey(k); if(scene&&scene.fight) notePress(this.player(i),k);
+          if(window.BUDS&&BUDS.pop){ if(n==='A'||n==='ST') BUDS.popAns(true); else if(n==='B'||n==='SE') BUDS.popAns(false); continue; }      // friend request / invite pop-up
           if(!scene||wiping||!scene.onKey) continue;
           const fight=!!scene.fight, nav=n==='A'&&!fight?'ok':n==='B'?(fight?null:'back'):n==='ST'?(fight?null:'ok'):n==='SE'?'back':(i===0||!fight?NAV[k]:NAV[k]);
           if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ if(n==='B'||n==='SE') document.activeElement.blur(); continue; }
@@ -2620,7 +2621,7 @@ const PST={menu:['In the menus','menu'],shop:['In the shop','menu'],create:['Cre
 const PRES={ B:null, conn:null, pid:null, st:'menu', c:0, peers:{}, lb:{}, failT:0,
   id(){ if(this.pid) return this.pid; let p=null; try{ p=localStorage.getItem('bk_pid'); }catch(e){} if(!p||!/^p[a-z0-9]{6,14}$/.test(p)){ p='p'+Math.random().toString(36).slice(2,12); try{ localStorage.setItem('bk_pid',p); }catch(e){} } return this.pid=p; },
   start(){ if(this.conn) return this.conn; if(Date.now()-this.failT<60000) return Promise.resolve(null);
-    this.conn=P2P.bus(null,'pres/'+this.id(),null).then(B=>{ this.B=B; B.onTopic=(rel,txt)=>this.onTopic(rel,txt); B.sub('pres/+'); B.sub('lb/+');
+    this.conn=P2P.bus('u-'+this.id(),'pres/'+this.id(),m=>{ try{ BUDS.onSig(m); }catch(e){} }).then(B=>{ this.B=B; B.onTopic=(rel,txt)=>this.onTopic(rel,txt); B.sub('pres/+'); B.sub('lb/+');
         this.beat(); this.pushLB(); this.iv=setInterval(()=>{ if(!B.live()){ clearInterval(this.iv); this.B=null; this.conn=null; this.failT=0; this.start(); return; } this.beat(); },20000); return B; })
       .catch(()=>{ this.conn=null; this.failT=Date.now(); return null; });
     addEventListener('pagehide',()=>{ try{ this.B&&this.B.pub('pres/'+this.id(),'',true); }catch(e){} });
@@ -2639,6 +2640,48 @@ const PRES={ B:null, conn:null, pid:null, st:'menu', c:0, peers:{}, lb:{}, failT
   board(){ const L=Object.entries(this.lb).map(([id,v])=>({id,...v})); const b=bestRank('online');
     if(b.c>=0&&((b.w|0)+(b.l|0))&&!L.some(x=>x.id===this.id())) L.push({id:this.pid,n:PROFILE.name||'',r:b.r|0,p:b.p||0,w:b.w|0,l:b.l|0,c:b.c|0});
     return L.sort((a,b)=>(b.r-a.r)||((b.p||0)-(a.p||0))||((b.w||0)-(a.w||0))); } };
+// ---------------------------------------------------------------- FRIENDS (no Claude needed): requests, friend list, invites to fight
+window.BUDS=null; const BUDS={ list:{}, pend:{}, q:[], pop:null,
+  load(){ try{ const L=JSON.parse(localStorage.getItem('bk_buds')||'{}'); this.list=L&&typeof L==='object'?L:{}; }catch(e){ this.list={}; } },
+  save(){ try{ localStorage.setItem('bk_buds',JSON.stringify(this.list)); }catch(e){} },
+  has(id){ return !!this.list[id]; },
+  add(id,n){ if(!/^p[a-z0-9]{6,14}$/.test(id)||id===PRES.id()) return; this.list[id]={n:String(n||'Player').replace(/[<>]/g,'').slice(0,16),t:Date.now()}; this.save(); },
+  del(id){ delete this.list[id]; this.save(); },
+  me(){ return {n:PROFILE.name||'Player',c:PRES.c|0,r:bestRank('online').r|0}; },
+  send(id,type,p){ PRES.start().then(B=>{ if(B) B.send('u-'+id,type,{...this.me(),...p}); }); },
+  status(id){ const x=PRES.online().find(v=>v.id===id); return x?{on:true,st:x.st,c:x.c,r:x.r,n:x.n}:{on:false}; },
+  request(id,n){ if(this.has(id)){ toast((n||'They')+' is already your friend'); return; } this.pend[id]=Date.now(); this.send(id,'FREQ',{}); toast('Friend request sent to '+(n||'player')+' ✉'); },
+  // a request / invite that arrived: show it now, or queue it while you're in a fight
+  onSig(m){ if(!m||!m.type||!m.payload) return; const id=String(m.src||'').replace(/^u-/,''); if(!/^p[a-z0-9]{6,14}$/.test(id)) return; const p=m.payload, nm=String(p.n||'Player').replace(/[<>]/g,'').slice(0,16);
+    if(m.type==='FREQ'){ if(this.has(id)){ this.list[id].n=nm; this.save(); this.send(id,'FACC',{}); return; } this.ask({kind:'freq',id,nm,c:OKB(p.c),r:clamp(p.r|0,0,19)}); }
+    else if(m.type==='FACC'){ if(!this.pend[id]&&!this.has(id)) return; delete this.pend[id]; this.add(id,nm); toast('🤝 '+nm+' is now your friend!'); sfx('tigerlogo1',.6); }
+    else if(m.type==='FDEC'){ if(this.pend[id]){ delete this.pend[id]; toast(nm+' declined your friend request'); } }
+    else if(m.type==='INV'){ if(!this.has(id)||!/^[A-Z2-9]{5}$/.test(p.code||'')) return; if(scene&&scene.fight&&scene.fightLive){ this.send(id,'INVDEC',{code:p.code,why:'busy'}); return; }
+      this.ask({kind:'inv',id,nm,c:OKB(p.c),r:clamp(p.r|0,0,19),code:p.code,tg:!!p.tg}); }
+    else if(m.type==='INVCANCEL'){ this.q=this.q.filter(x=>!(x.kind==='inv'&&x.code===p.code)); if(this.pop&&this.pop.x.code===p.code){ this.closePop(); toast(nm+' cancelled the invite'); } }
+    else if(m.type==='INVDEC'||m.type==='INVACC'){ if(scene&&scene.onInvAnswer) scene.onInvAnswer(id,m.type,p); } },
+  ask(x){ this.q=this.q.filter(y=>!(y.kind===x.kind&&y.id===x.id)); this.q.push(x); this.next(); },
+  popAns(yes){ if(this.pop) this.pop.ans(yes); },
+  closePop(){ if(this.pop){ clearTimeout(this.pop.tm); this.pop.el.remove(); removeEventListener('keydown',this.pop.kd,true); this.pop=null; } setTimeout(()=>this.next(),300); },
+  next(){ if(this.pop||!this.q.length) return; if(scene&&scene.fight&&scene.fightLive){ setTimeout(()=>this.next(),2000); return; }
+    const x=this.q.shift(), inv=x.kind==='inv', el=div('',document.getElementById('stage')||stage);
+    Object.assign(el.style,{position:'absolute',left:'340px',top:'210px',width:'600px',padding:'22px',boxSizing:'border-box',zIndex:200,borderRadius:'16px',textAlign:'center',
+      background:inv?'linear-gradient(180deg,#2c1c0c,#120a04)':'linear-gradient(180deg,#1c2a3c,#0a0f16)',border:'3px solid '+(inv?'#ffb000':'#4aa8ff'),boxShadow:'0 0 0 2000px rgba(0,0,0,.5)',font:'bold 16px Arial',color:'#fff'});
+    el.innerHTML=`<div style="font:italic 900 28px 'Arial Black',Impact,sans-serif;color:#ffd040;text-shadow:2px 2px 0 #000">${inv?'⚔ YOUR FRIEND WANTS TO FIGHT!':'🤝 FRIEND REQUEST'}</div>
+      <img src="${IMG(SEL_HEAD[x.c])}" style="width:80px;height:80px;border-radius:50%;border:3px solid ${COLOR[x.c]};margin:12px 0"><div style="font:900 22px Arial">${x.nm.replace(/&/g,'&amp;')}</div>
+      <div style="opacity:.8;margin:4px 0 16px">${NAMES[x.c]} · ${RANKS[x.r][0]}${inv?' · invites you to a match':' · wants to be your friend'}</div>
+      <div style="display:flex;gap:14px;justify-content:center"><div data-a="1" style="cursor:pointer;padding:10px 22px;border-radius:10px;background:linear-gradient(180deg,#6ee07a,#2fa040);color:#062a0a;font:900 16px Arial">ACCEPT (J)</div><div data-a="0" style="cursor:pointer;padding:10px 22px;border-radius:10px;border:2px solid #aaa;color:#ddd;font:900 16px Arial">DECLINE (Esc)</div></div>`;
+    const ans=yes=>{ if(!this.pop||this.pop.x!==x) return; this.closePop(); this.answer(x,yes); };
+    el.querySelectorAll('[data-a]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); ans(b.dataset.a==='1'); }); el.onclick=e=>e.stopPropagation();
+    const kd=e=>{ const k=e.key.toLowerCase(); if(k==='j'||k==='enter'){ e.stopImmediatePropagation(); e.preventDefault(); ans(true); } else if(k==='escape'||k==='k'){ e.stopImmediatePropagation(); e.preventDefault(); ans(false); } };
+    addEventListener('keydown',kd,true); this.pop={x,el,kd,ans,tm:setTimeout(()=>ans(false),inv?25000:60000)}; sfx('tigerlogo',.6); flashScreen((inv?'#ffb000':'#4aa8ff')+'55'); },
+  answer(x,yes){ if(x.kind==='freq'){ if(yes){ this.add(x.id,x.nm); this.send(x.id,'FACC',{}); toast('🤝 '+x.nm+' is now your friend!'); } else this.send(x.id,'FDEC',{}); return; }
+    if(!yes){ this.send(x.id,'INVDEC',{code:x.code}); return; }
+    this.send(x.id,'INVACC',{code:x.code});
+    if(scene&&scene.lobbyJoin){ scene.lobbyJoin(x.code); return; }                 // already in the lobby: it handles the match
+    const myC=OKB(PRES.c|0); toast('Connecting to '+x.nm+'…');
+    P2P.join(x.code,R=>{ P2P.fromLobby=true; p2pHello(R,false,myC,true,m=>toast(m||'The match could not start'),(on,oc)=>{ sfx('tigerlogo'); toast('MATCH!  vs '+on+' · '+NAMES[oc]); }); },()=>{},m=>toast('Could not connect: '+m)).catch(()=>toast('Could not connect — try again')); } };
+BUDS.load(); window.BUDS=BUDS;
 function openWho(){ if(document.querySelector('.whobox')) return; PRES.start();
   const box=div('opts'); box.classList.add('big','whobox'); Object.assign(box.style,{left:'200px',top:'40px',width:'880px',height:'640px',boxSizing:'border-box',display:'flex',flexDirection:'column',zIndex:60});
   const h=document.createElement('h2'); h.textContent="🟢 WHO'S ONLINE"; box.appendChild(h);
@@ -2664,30 +2707,44 @@ function openWho(){ if(document.querySelector('.whobox')) return; PRES.start();
   const ws=scene; if(ws&&ws.onKey){ const ok=ws.onKey; ws.onKey=(k,nav)=>{ if(box.isConnected){ if(nav==='back'||k==='y') close(); return; } ws.onKey=ok; ok(k,nav); }; } }
 // ---------------------------------------------------------------- ONLINE LOBBY (no Claude needed)
 // everyone in the lobby is listed live; challenge anybody -> they accept -> the two games connect player-to-player
-async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){}
+async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); PRES.start(); }catch(e){}
   const S=clearScene(); playMusic('jungleselect',.45); p2pCss();
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.35) hue-rotate(200deg) saturate(1.3)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'120,180,255'); div('vignette');
   const box=div('p2p'); Object.assign(box.style,{left:'170px',top:'36px',width:'940px',height:'650px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
   const h=document.createElement('h2'); h.textContent='🌐 ONLINE LOBBY'; box.appendChild(h);
   const me=loadRank('online',p1), myName=()=>PROFILE.name||'Player';
   const sub=div('sub',box); sub.textContent=`You: ${myName()} · ${dispName(p1,myOnlineCos(p1))}${NETTEAM?' & '+NAMES[NETTEAM[1]]+' (TAG TEAM)':''} · ${RANKS[me.r][0]}  —  pick anyone and press J to challenge them`;
-  const list=div('',box); list.style.cssText='flex:1;overflow:hidden;display:flex;flex-direction:column;gap:7px;margin:8px 0';
+  const cols=div('',box); cols.style.cssText='flex:1;display:flex;gap:16px;margin:8px 0;min-height:0';
+  const colA=div('',cols), colB=div('',cols); colA.style.cssText='flex:1.35;display:flex;flex-direction:column;min-width:0'; colB.style.cssText='flex:1;display:flex;flex-direction:column;min-width:0';
+  const hA=div('sub',colA), hB=div('sub',colB); [hA,hB].forEach(x=>x.style.cssText='text-align:left;font:900 14px Arial;letter-spacing:1px;margin:0 0 6px;opacity:1');
+  const list=div('',colA); list.style.cssText='flex:1;overflow:hidden;display:flex;flex-direction:column;gap:7px';
+  const flist=div('',colB); flist.style.cssText='flex:1;overflow:hidden;display:flex;flex-direction:column;gap:7px';
+  let side=0, fsel=0;
   const st=div('st',box); st.style.minHeight='24px';
-  const help=div('sub',box); help.style.cssText='text-align:center;opacity:.75'; help.textContent=isTouch?'Tap a player to challenge them':'W / S choose  ·  J challenge  ·  Esc leave the lobby';
+  const help=div('sub',box); help.style.cssText='text-align:center;opacity:.75'; const paintHelp=()=>{ help.textContent=isTouch?'Tap a player to challenge or invite':side===0?'W/S choose · J challenge · F add friend · Q/E or LB/RB → friends · Esc leave':'W/S choose · J invite to fight · X remove friend · Q/E or LB/RB → lobby · Esc leave'; }; paintHelp();
   const pid=PRES.id(), myBus='lob-'+pid; let B=null, alive=true, sel=0, peers={}, busy=false, out=null, inv=null, hb=null, cur=null;
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const info=()=>({n:myName(),c:p1,r:me.r,tg:NETTEAM?1:0,busy,t:Date.now(),v:NET_VER});
   const announce=()=>{ if(B) B.pub('lobby/'+pid,JSON.stringify(info()),true); };
   const L=()=>{ const now=Date.now(); return Object.entries(peers).filter(([id,v])=>id!==pid&&now-v.seen<30000&&now-v.t<300000&&v.v===NET_VER).map(([id,v])=>({id,...v})).sort((a,b)=>(a.busy-b.busy)||(b.r-a.r)); };
-  function draw(){ if(!alive) return; const P=L(); list.innerHTML='';
+  const FL=()=>Object.entries(BUDS.list).map(([id,v])=>({id,n:v.n,...BUDS.status(id),lob:peers[id]&&Date.now()-peers[id].seen<30000?peers[id]:null})).sort((a,b)=>(b.on-a.on)||a.n.localeCompare(b.n));
+  function drawF(){ const F=FL(); flist.innerHTML=''; hB.innerHTML=`<span style="color:${side===1?'#ffd040':'#bbb'}">${side===1?'▶ ':''}YOUR FRIENDS</span> <span style="opacity:.6">(${F.length} · ${F.filter(x=>x.on).length} online)</span>`;
+    if(!F.length){ const e=div('sub',flist); e.style.cssText='margin:30px 0;text-align:center;font-size:15px;line-height:1.6'; e.innerHTML='No friends yet.<br><small style="opacity:.7">Pick a player in the lobby and press F to send a friend request.</small>'; return; }
+    fsel=clamp(fsel,0,F.length-1);
+    F.slice(0,8).forEach((x,i)=>{ const r=div('btn',flist); r.classList.toggle('on',side===1&&i===fsel); Object.assign(r.style,{display:'flex',alignItems:'center',gap:'10px',textAlign:'left',padding:'7px 12px',margin:0,width:'100%',boxSizing:'border-box',letterSpacing:'0',opacity:x.on?1:.5});
+      const c=x.on?x.c:0; const im=document.createElement('img'); im.src=IMG(SEL_HEAD[c]); im.style.cssText=`width:34px;height:34px;border-radius:50%;border:2px solid ${x.on?COLOR[c]:'#555'};flex:0 0 auto;${x.on?'':'filter:grayscale(1)'}`; r.appendChild(im);
+      const t=div('',r); t.style.cssText='flex:1;min-width:0'; const busyF=x.on&&PST[x.st]&&PST[x.st][1]!=='menu'&&PST[x.st][1]!=='lobby';
+      t.innerHTML=`<div style="font:900 15px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.n)}</div><div style="font:bold 11px Arial;color:${!x.on?'#888':busyF?'#ffb060':'#6ee07a'}">${x.on?'● '+PST[x.st][0]:'○ offline'}</div>`;
+      r.onclick=e=>{ e.stopPropagation(); if(side===1&&fsel===i) inviteF(); else { side=1; fsel=i; paintHelp(); draw(); } }; }); }
+  function draw(){ if(!alive) return; drawF(); const P=L(); list.innerHTML=''; hA.innerHTML=`<span style="color:${side===0?'#ffd040':'#bbb'}">${side===0?'▶ ':''}PLAYERS IN THE LOBBY</span> <span style="opacity:.6">(${P.length})</span>`;
     if(!B){ const e=div('sub',list); e.style.cssText='margin:auto;font-size:18px'; e.textContent='Connecting to the lobby…'; return; }
     if(!P.length){ const e=div('sub',list); e.style.cssText='margin:auto;text-align:center;font-size:18px;line-height:1.6'; e.innerHTML='Nobody else is in the lobby right now.<br><small style="opacity:.7">Stay here — anyone who joins shows up instantly. You can also try RANKED ONLINE.</small>'; return; }
     sel=clamp(sel,0,P.length-1);
-    P.slice(0,8).forEach((x,i)=>{ const r=div('btn',list); r.classList.toggle('on',i===sel); Object.assign(r.style,{display:'flex',alignItems:'center',gap:'12px',textAlign:'left',padding:'8px 14px',margin:0,width:'100%',boxSizing:'border-box',letterSpacing:'0',opacity:x.busy?.55:1});
+    P.slice(0,8).forEach((x,i)=>{ const r=div('btn',list); r.classList.toggle('on',side===0&&i===sel); Object.assign(r.style,{display:'flex',alignItems:'center',gap:'12px',textAlign:'left',padding:'8px 14px',margin:0,width:'100%',boxSizing:'border-box',letterSpacing:'0',opacity:x.busy?.55:1});
       const im=document.createElement('img'); im.src=IMG(SEL_HEAD[x.c]); im.style.cssText=`width:42px;height:42px;border-radius:50%;border:2px solid ${COLOR[x.c]};flex:0 0 auto`; r.appendChild(im);
-      const t=div('',r); t.style.cssText='flex:1;min-width:0'; t.innerHTML=`<div style="font:900 17px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.n)}</div><div style="font:bold 12px Arial;opacity:.75">${NAMES[x.c]}${x.tg?' · TAG TEAM':''} · ${RANKS[x.r][0]}</div>`;
+      const t=div('',r); t.style.cssText='flex:1;min-width:0'; t.innerHTML=`<div style="font:900 17px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${BUDS.has(x.id)?'🤝 ':''}${esc(x.n)}</div><div style="font:bold 12px Arial;opacity:.75">${NAMES[x.c]}${x.tg?' · TAG TEAM':''} · ${RANKS[x.r][0]}</div>`;
       const s2=div('',r); s2.style.cssText=`font:bold 14px Arial;white-space:nowrap;color:${x.busy?'#ffb060':'#6ee07a'}`; s2.textContent=x.busy?'● in a match':'● ready to fight';
-      r.onclick=e=>{ e.stopPropagation(); if(sel===i) challenge(); else { sel=i; draw(); } }; });
+      r.onclick=e=>{ e.stopPropagation(); if(side===0&&sel===i) challenge(); else { side=0; sel=i; paintHelp(); draw(); } }; });
     if(P.length>8){ const m=div('sub',list); m.style.textAlign='center'; m.textContent='+ '+(P.length-8)+' more'; } }
   const leave=()=>{ if(!alive) return; alive=false; clearInterval(hb); try{ cur&&cur.cancel&&cur.cancel(); }catch(e){} if(B){ try{ B.pub('lobby/'+pid,'',true); }catch(e){} setTimeout(()=>{ try{ B.close(); }catch(e){} },300); } };
   const startFight=(R,isHost)=>{ if(!alive) return; busy=true; announce(); st.textContent='CONNECTED! Starting the match…'; P2P.fromLobby=true;
@@ -2699,7 +2756,15 @@ async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){
     try{ cur=await P2P.host(code,null,R=>{ out=null; startFight(R,true); },()=>{}); }catch(e){ out=null; busy=false; announce(); st.textContent='Could not open a connection — try again.'; return; }
     B.send('lob-'+x.id,'CHAL',{n:myName(),c:p1,r:me.r,tg:NETTEAM?1:0,code});
     out.timer=setTimeout(()=>{ if(out&&out.code===code) cancelOut(x.n+' didn’t answer.'); },25000); }
-  function cancelOut(msg){ if(!out) return; clearTimeout(out.timer); try{ B.send('lob-'+out.to,'CANCEL',{code:out.code}); }catch(e){} try{ cur&&cur.cancel&&cur.cancel(); }catch(e){} cur=null; out=null; busy=false; announce(); st.textContent=msg||''; }
+  async function inviteF(){ const x=FL()[fsel]; if(!x||out||inv) return; if(!x.on){ toast(x.n+' is offline right now'); return; }
+    if(PST[x.st]&&PST[x.st][1]!=='menu'&&PST[x.st][1]!=='lobby'){ toast(x.n+' is busy ('+PST[x.st][0]+') — try again soon'); return; }
+    const code=P2P.newCode(); busy=true; announce(); out={to:x.id,code,friend:true}; st.textContent=`Inviting ${x.n}…  (waiting for them to accept · Esc cancel)`; sfx('tigerclaw',.5,1.2);
+    try{ cur=await P2P.host(code,null,R=>{ out=null; startFight(R,true); },()=>{}); }catch(e){ out=null; busy=false; announce(); st.textContent='Could not open a connection — try again.'; return; }
+    BUDS.send(x.id,'INV',{code,tg:NETTEAM?1:0}); out.timer=setTimeout(()=>{ if(out&&out.code===code) cancelOut(x.n+' didn’t answer.'); },30000); }
+  S.onInvAnswer=(id,type,p)=>{ if(!out||!out.friend||out.code!==p.code) return; if(type==='INVACC'){ clearTimeout(out.timer); st.textContent='They accepted! Connecting…'; } else { const n=(BUDS.list[id]||{}).n||'They'; cancelOut(n+(p.why==='busy'?' is in a fight right now.':' declined.')); } };
+  S.lobbyJoin=async code=>{ if(out) cancelOut(''); busy=true; announce(); st.textContent='Accepted! Connecting…';
+    try{ cur=await P2P.join(code,R=>startFight(R,false),x=>{ st.textContent=x; },m=>{ busy=false; announce(); st.textContent='Could not connect: '+m; }); }catch(e){ busy=false; announce(); st.textContent='Could not connect — try again.'; } };
+  function cancelOut(msg){ if(!out) return; clearTimeout(out.timer); try{ if(out.friend) BUDS.send(out.to,'INVCANCEL',{code:out.code}); else B.send('lob-'+out.to,'CANCEL',{code:out.code}); }catch(e){} try{ cur&&cur.cancel&&cur.cancel(); }catch(e){} cur=null; out=null; busy=false; announce(); st.textContent=msg||''; }
   // someone challenges you
   function invited(m){ const p=m.payload||{}; if(!/^[A-Z2-9]{5}$/.test(p.code||'')) return; const from=String(m.src||'').replace(/^lob-/,'');
     if(busy||inv||out){ B.send(m.src,'DECLINE',{code:p.code,why:'busy'}); return; }
@@ -2732,8 +2797,15 @@ async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){
   S.onKey=(k,nav)=>{ if(inv){ if(nav==='ok'||k==='j') answer(true); else if(nav==='back'||k==='k') answer(false); return; }
     if(nav==='back'){ if(out){ cancelOut('Challenge cancelled.'); return; } leave(); wipe(()=>sceneBeastHub()); return; }
     if(out) return;
+    if(k==='q'||k==='e'||k==='tab'||nav==='left'||nav==='right'){ side=1-side; paintHelp(); draw(); sfx('tigerclaw',.3,1.1); return; }
+    if(side===1){ const n=FL().length;
+      if(nav==='up'&&n){ fsel=(fsel-1+n)%n; draw(); sfx('tigerclaw',.2,1.4); } else if(nav==='down'&&n){ fsel=(fsel+1)%n; draw(); sfx('tigerclaw',.2,1.4); }
+      else if(nav==='ok'||k==='j') inviteF();
+      else if((k==='x'||k==='delete')&&n){ const x=FL()[fsel]; BUDS.del(x.id); toast(x.n+' removed from your friends'); draw(); }
+      return; }
     const n=L().length; if(nav==='up'&&n){ sel=(sel-1+n)%n; draw(); sfx('tigerclaw',.2,1.4); } else if(nav==='down'&&n){ sel=(sel+1)%n; draw(); sfx('tigerclaw',.2,1.4); }
-    else if(nav==='ok'||k==='j') challenge(); };
+    else if(nav==='ok'||k==='j') challenge();
+    else if(k==='f'&&n){ const x=L()[sel]; BUDS.request(x.id,x.n); } };
   addEventListener('pagehide',leave,{once:true});
 }
 // live matchmaking: searching players share presence in the lobby; the two lowest peer labels pair up and get their own room
@@ -4138,7 +4210,7 @@ function sceneFight(o){
   }
   function matchOver(w){ phase='over'; startCine([{who:w,kind:'outro'}],()=>results(w)); }
   function results(w){
-    phase='over'; saveMatch(w);
+    phase='over'; S.fightLive=false; saveMatch(w);
     if(ghostM||online){ rankedResults(w); return; }
     const youWin=w===0, tower=o.mode==='arcade', last=tower&&o.floor===o.ladder.length-1;
     if(tower){ const earn=youWin?(last?500:80+o.floor*20):25; addCoins(earn); later(1600,()=>toast('+'+earn+' Beast Coins  (total '+COINS+')')); }
@@ -4193,7 +4265,7 @@ function sceneFight(o){
   function netQuit(){ if(netGone) return; netGone=true; NHOLD.forEach(k=>held.delete(k)); phase='over'; rankedResults(1-ls,true); }
   // ---------- RANKED RESULTS (Ghost Mode & Online)
   function rankedResults(w,forfeit){ if(ghostM){ const earn=w===0?120:30; addCoins(earn); later(1600,()=>toast('+'+earn+' Beast Coins  (total '+COINS+')')); }
-    phase='over'; saveMatch(w); const kind=ghostM?'ghost':'online', youWin=w===ls, myC=P[ls].idx, v=loadRank(kind,myC);
+    phase='over'; S.fightLive=false; saveMatch(w); const kind=ghostM?'ghost':'online', youWin=w===ls, myC=P[ls].idx, v=loadRank(kind,myC);
     if(online){ LOBBY.matchOver(); }
     if(online&&NT.p2p&&NT.friendly){ netGone=true; NHOLD.forEach(k=>held.delete(k)); announce(forfeit?'YOU QUIT':youWin?'YOU WIN!':'YOU LOSE',130,0,150); const RM=NT.room, myC2=NT.myC??myC;
       if(forfeit){ RM.leave(); } let want=false, gone=false;
@@ -4644,7 +4716,7 @@ function sceneFight(o){
       if(isTouch){ const q=text('QUIT',560,470,160,60,30,'#ffb000',pauseEl); q.style.pointerEvents='auto'; q.style.cursor='pointer'; q.onclick=()=>{ stopMusic(); wipe(()=>sceneSelect(o.mode)); }; }
     } else pauseEl.remove();
   }
-  S.fight=true; S.onKey=(k,nav)=>{ if(mlKey){ mlKey(k,nav); return; } if(online){ if(k==='escape'&&phase!=='over'){ netQuit(); } return; } if(cine){ if(nav==='ok'||k==='escape') skipCine(); return; } if(paused&&(k==='c'||k==='y')){ cycleCam(); return; } if(k==='p') togglePause(); else if(k==='escape'){ if(o.rankq){ stopMusic(); wipe(()=>sceneRankQ(o.p1)); } else if(o.lobby){ stopMusic(); wipe(()=>sceneLobby(o.p1)); } else if(paused||practice){ stopMusic(); wipe(()=>sceneSelect(o.mode)); } else togglePause(); } };
+  S.fight=true; S.fightLive=!replayM&&!practice; S.onKey=(k,nav)=>{ if(mlKey){ mlKey(k,nav); return; } if(online){ if(k==='escape'&&phase!=='over'){ netQuit(); } return; } if(cine){ if(nav==='ok'||k==='escape') skipCine(); return; } if(paused&&(k==='c'||k==='y')){ cycleCam(); return; } if(k==='p') togglePause(); else if(k==='escape'){ if(o.rankq){ stopMusic(); wipe(()=>sceneRankQ(o.p1)); } else if(o.lobby){ stopMusic(); wipe(()=>sceneLobby(o.p1)); } else if(paused||practice){ stopMusic(); wipe(()=>sceneSelect(o.mode)); } else togglePause(); } };
   if(online||o.lobby){ S.voiceKey=true; VOICE.chip(hud); }
   if(o.rankq){ const lt=text('',0,160,1280,28,18,'#ffe9a8'); lt.style.textShadow='2px 2px 0 #000'; lt.style.zIndex=8; const upd=()=>{ lt.textContent='🔎 RANKED: '+RANKQ.status+'  ·  the match starts automatically  ·  Esc: search screen'; }; upd(); every(500,upd); }
   if(o.lobby){ const lt=text('',0,160,1280,28,18,'#ffe9a8'); lt.style.textShadow='2px 2px 0 #000'; lt.style.zIndex=8; LOBBY.setStatus('practice');
