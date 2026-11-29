@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.10', GAME_NOTES='TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.11', GAME_NOTES='CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1103,6 +1103,11 @@ const dlcPrice=i=>Math.min(1000000,Math.max(50000,DLC_PRICE[i]||500000));
 const dlcOwned=i=>!isDLC(i)||!!(OWNED.dlc&&OWNED.dlc.includes(i));
 const buyDlc=i=>{ if(dlcOwned(i)) return 'owned'; const p=dlcPrice(i); if(COINS<p) return 'poor'; COINS-=p; (OWNED.dlc=OWNED.dlc||[]).push(i); saveCoins(); addCoins(0); return 'ok'; };
 const MYROSTER=()=>ROSTER().filter(dlcOwned);
+const DLC_STAGES=[21,20,19,16,22,15];                                                   // home stages of the DLC beasts
+const STG_PRICE={21:10000,20:15000,19:20000,16:30000,22:40000,15:50000};             // Shark Reef · Croc · Kangaroo · Toucan · Panda · Monkey
+const stgPrice=id=>Math.min(50000,Math.max(10000,STG_PRICE[id]||25000));
+const stgOwned=id=>!DLC_STAGES.includes(id)||!!(OWNED.stg&&OWNED.stg.includes(id));
+const buyStage=id=>{ if(stgOwned(id)) return 'owned'; const p=stgPrice(id); if(COINS<p) return 'poor'; COINS-=p; (OWNED.stg=OWNED.stg||[]).push(id); saveCoins(); addCoins(0); return 'ok'; };
 const CUS_PRICE=10000000;
 const cusOwned=()=>!!OWNED.custom;
 const buyCustom=()=>{ if(cusOwned()) return 'owned'; if(COINS<CUS_PRICE) return 'poor'; COINS-=CUS_PRICE; OWNED.custom=1; saveCoins(); addCoins(0); return 'ok'; };
@@ -1173,7 +1178,7 @@ function myOnlineCos(idx){ const c=MYCOS&&MYCOS.idx===idx?MYCOS.c:cosOf(idx); re
 function movePose(k,f,t){ const m=MOVES[k]; if(!m) return POSE.fight(t); const S=m.start|0, A=m.active|0, R=m.rec|0, P=n=>{ const p=POSE[n]; return typeof p==='function'?p(f):p; };
   try{ if(f<S) return (m.wind&&POSE[m.wind]&&P(m.wind))||POSE.fight(t); if(f<S+A+R*.6) return (m.pose&&POSE[m.pose]&&P(m.pose))||POSE.fight(t); }catch(e){} return POSE.fight(t); }
 const moveLen=k=>{ const m=MOVES[k]; return m?(m.start|0)+(m.active|0)+(m.rec|0)+28:60; };
-function fightCos(o){ const online=o.mode==='online', versus=o.mode==='versus'||o.mode==='tagvs', NT=o.net||{};
+function fightCos(o){ const online=o.mode==='online', versus=o.mode==='versus'||o.mode==='tagvs'||o.mode==='cpuvs', NT=o.net||{};
   REMOTE_CUS=online&&NT.p2p?NT.oppCus||null:null;
   if(online&&NT.p2p){ const ls=NT.side|0, r=[0,0]; r[ls]=NT.myCos||0; r[1-ls]=NT.oppCus?900:(NT.oppCos||0); return r; }
   const pick=(v,d)=>v===null||v===undefined?d:v; const c1=online?(cusSpec(o.p1,cosOf(o.p1))?0:cosOf(o.p1)):pick(SELCOS.p1,cosOf(o.p1));
@@ -1857,7 +1862,7 @@ function sceneMenu(skipTitle){
   function openVsChooser(prac){
     controls=false; sfx('tigerclaw',.5); const box=div('opts'); const h=document.createElement('h2'); h.textContent=prac?'PRACTICE':'VERSUS'; box.appendChild(h);
     const MI=prac?4:1; box.classList.add('big'); Object.assign(box.style,{top:'150px',width:'760px',left:'260px'});
-    const items=prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
+    const items=prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['CPU VS CPU','Pick 2 beasts and a stage · watch them fight','cpuvs'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
     const els=items.map(([t,d,m],i)=>{ const r=div('orow',box); const b=document.createElement('b'); b.textContent=t; b.style.width='auto'; b.style.whiteSpace='nowrap'; r.appendChild(b); const sp=document.createElement('span'); sp.textContent=d; sp.style.flex='1'; sp.style.textAlign='right'; r.appendChild(sp); r.onclick=ev=>{ ev.stopPropagation(); sel=i; go(); }; return r; });
     const hint=div('ohint',box); hint.textContent='W/S choose · J select · Esc back';
     const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel)); show();
@@ -2137,16 +2142,16 @@ function sceneStore(){
   const panel=mk('bks bks-panel'), tabBar=mk('bks-tabs',panel), list=mk('bks-list',panel), tip=mk('bks-tip',panel);
   const hint=text(isTouch?'Tap a tab, an arrow or an item  -  tap again to buy':'A / D  change beast      W / S  choose      Q / E  tab      J  buy or wear      Esc  back',0,684,1280,30,15,'#bfae88',stage); hint.style.whiteSpace='pre';
   const back=text('BACK',24,22,120,40,20,'#fff',stage); Object.assign(back.style,{pointerEvents:'auto',cursor:'pointer',border:'2px solid #c9952e',borderRadius:'20px',background:'rgba(0,0,0,.6)',lineHeight:'36px'}); back.onclick=()=>S.onKey('escape','back');
-  let tab=0; const TABS=['COSTUMES','SKILLS','ULTRA BEAST','CREATE A BEAST','DLC BEASTS'];
+  let tab=0; const TABS=['COSTUMES','SKILLS','ULTRA BEAST','CREATE A BEAST','DLC BEASTS','DLC STAGES'];
   const fmt=n=>n.toLocaleString(), ROMAN=['I','II','III','IV'];
   function rowEl(k,sel,ac){ const row=mk('bks-row'+(sel?' on':''),list); if(ac) row.style.setProperty('--ac',ac);
     row.onclick=()=>{ if(ci===k) S.onKey('j','ok'); else { ci=k; render(); sfx('tigerclaw',.2,1.4); } }; if(sel) setTimeout(()=>row.scrollIntoView({block:'nearest'}),0); return row; }
   const pill=(row,txt,cls)=>{ const p=mk('bks-pill '+cls,row); p.textContent=txt; return p; };
-  const rowsN=()=>tab===0?COSTUMES.list(BEASTS[bi]).length:tab===1?SKILLS.length+1:tab===2?ULTRA_T.length:tab===4?DLC_IDS.length:cusOwned()?4:5;
+  const rowsN=()=>tab===0?COSTUMES.list(BEASTS[bi]).length:tab===1?SKILLS.length+1:tab===2?ULTRA_T.length:tab===4?DLC_IDS.length:tab===5?DLC_STAGES.length:cusOwned()?4:5;
   const SKC={dmg:['#ff5a2a','#ffb02a'],spd:['#2ab0ff','#7ae8ff'],def:['#3ad06a','#b0ff7a']};
-  function render(){ const idx=tab===4?DLC_IDS[clamp(ci,0,DLC_IDS.length-1)]:BEASTS[bi], L=COSTUMES.list(idx), col=COLOR[idx]; paintCoin();
-    nm.textContent=NAMES[idx].toUpperCase(); nm.style.setProperty('--c',col); cnt.textContent=tab===4?(dlcOwned(idx)?'OWNED':'🔒 LOCKED'):(bi+1)+' / '+BEASTS.length; la.style.visibility=ra.style.visibility=tab===4?'hidden':''; list.innerHTML=''; pup.setChar(idx);
-    pup.costume=tab===0&&COSTUMES.vis(idx,ci)?ci:tab===4?0:cosOf(idx); pop=1;
+  function render(){ const idx=tab===4?DLC_IDS[clamp(ci,0,DLC_IDS.length-1)]:tab===5?DLC_STAGES[clamp(ci,0,DLC_STAGES.length-1)]:BEASTS[bi], L=COSTUMES.list(idx), col=COLOR[idx]; paintCoin();
+    nm.textContent=tab===5?STAGE.names[idx].toUpperCase():NAMES[idx].toUpperCase(); nm.style.setProperty('--c',col); cnt.textContent=tab===4?(dlcOwned(idx)?'OWNED':'🔒 LOCKED'):tab===5?(stgOwned(idx)?'STAGE OWNED':'🔒 STAGE LOCKED'):(bi+1)+' / '+BEASTS.length; la.style.visibility=ra.style.visibility=tab>=4?'hidden':''; list.innerHTML=''; pup.setChar(idx);
+    pup.costume=tab===0&&COSTUMES.vis(idx,ci)?ci:tab>=4?0:cosOf(idx); pop=1;
     stats.innerHTML=SKILLS.map(([key,name])=>`<div class="bks-stat"${skOn(idx)?'':' style="opacity:.45"'}>${name} LV ${skLv(idx,key)}${skOn(idx)?'':' (OFF)'}<b>${skLv(idx,key)?(key==='def'?'-':'+'):''}${skPct(key,skLv(idx,key))}%</b></div>`).join('');
     tabBar.innerHTML=''; TABS.forEach((tt,q)=>{ const b=mk('bks-tab'+(q===tab?' on':''),tabBar); b.textContent=tt; b.onclick=()=>{ tab=q; ci=q===0?cosOf(BEASTS[bi]):q===3&&!cusOwned()?4:0; render(); sfx('tigerclaw',.3,1.1); }; });
     if(tab===0) L.forEach((c,k)=>{ const row=rowEl(k,k===ci,col), m=mk('bks-main',row);
@@ -2177,7 +2182,10 @@ function sceneStore(){
     if(tab===4) DLC_IDS.forEach((id,k)=>{ const row=rowEl(k,k===ci,COLOR[id]), m=mk('bks-main',row), own=dlcOwned(id), pr=dlcPrice(id);
       m.innerHTML=`<div class="bks-t">${own?'':'🔒 '}${NAMES[id].toUpperCase()}</div><div class="bks-s">${own?'Unlocked  -  pick him on Beast Select (Q / E = DLC page)':'DLC beast  -  full moveset, own stage and costumes'}</div>`;
       pill(row,own?'OWNED':fmt(pr),own?'p-own':COINS>=pr?'p-buy':'p-poor'); });
-    tip.textContent=tab===3&&!cusOwned()?`Create a Beast is locked. Unlock it once for ${fmt(CUS_PRICE)} Beast Coins`:tab===4?'DLC beasts are locked until you buy them. Earn Beast Coins in Arcade (Beast Tower) and Ghost Mode':tab===3?'Make up to 4 beasts: body, size, colours, pattern, clothes, shoes, gloves and mask. Free!':tab===0?'Earn Beast Coins by playing Arcade (Beast Tower) and Ghost Mode'
+    if(tab===5) DLC_STAGES.forEach((id,k)=>{ const row=rowEl(k,k===ci,COLOR[id]), m=mk('bks-main',row), own=stgOwned(id), pr=stgPrice(id);
+      m.innerHTML=`<div class="bks-t">${own?'':'🔒 '}${STAGE.names[id].toUpperCase()}</div><div class="bks-s">${own?'Unlocked  -  pick it on Select Stage':'DLC stage  -  home of '+NAMES[id]+'  ·  ♪ '+(STAGE.songs[id]||'')}</div>`;
+      pill(row,own?'OWNED':fmt(pr),own?'p-own':COINS>=pr?'p-buy':'p-poor'); });
+    tip.textContent=tab===5?'DLC stages are locked until you buy them. Bought stages show up on Select Stage':tab===3&&!cusOwned()?`Create a Beast is locked. Unlock it once for ${fmt(CUS_PRICE)} Beast Coins`:tab===4?'DLC beasts are locked until you buy them. Earn Beast Coins in Arcade (Beast Tower) and Ghost Mode':tab===3?'Make up to 4 beasts: body, size, colours, pattern, clothes, shoes, gloves and mask. Free!':tab===0?'Earn Beast Coins by playing Arcade (Beast Tower) and Ghost Mode'
       :tab===1?`Skills for ${NAMES[idx]} only, offline only.   J +1    K +5    L +10`
       :'Ultra Beast works for every beast in offline modes only, never online'; }
   function act(){ const idx=BEASTS[bi];
@@ -2187,6 +2195,9 @@ function sceneStore(){
     if(tab===3&&!cusOwned()){ if(COINS<CUS_PRICE){ sfx('tigerclaw',.5,.6); toast(`Create a Beast costs ${fmt(CUS_PRICE)} Beast Coins (you have ${fmt(COINS)})`); return; }
       if(buyCustom()==='ok'){ ci=0; sfx('tigerlogo1',1,.9); flashScreen('#ffb03090'); toast('🔓 CREATE A BEAST UNLOCKED! Make your own beast'); } render(); return; }
     if(tab===3){ const sl=ci; wipe(()=>sceneCreate(sl)); return; }
+    if(tab===5){ const id=DLC_STAGES[ci]; if(id===undefined) return; if(stgOwned(id)){ toast(STAGE.names[id]+' is already yours'); return; }
+      if(COINS<stgPrice(id)){ sfx('tigerclaw',.5,.6); toast(`Need ${fmt(stgPrice(id))} Beast Coins for ${STAGE.names[id]} (you have ${fmt(COINS)})`); return; }
+      if(buyStage(id)==='ok'){ sfx('tigerlogo1',1,.9); flashScreen(COLOR[id]+'90'); toast(`🔓 ${STAGE.names[id].toUpperCase()} UNLOCKED! Pick it on Select Stage`); } render(); return; }
     if(tab===4){ const id=DLC_IDS[ci]; if(id===undefined) return; if(dlcOwned(id)){ toast(NAMES[id]+' is already yours — pick him on Beast Select'); return; }
       if(COINS<dlcPrice(id)){ sfx('tigerclaw',.5,.6); toast(`Need ${fmt(dlcPrice(id))} Beast Coins for ${NAMES[id]} (you have ${fmt(COINS)})`); return; }
       if(buyDlc(id)==='ok'){ BEASTS=MYROSTER().concat(bossUnlocked()?[BOSS]:[]); sfx('tigerlogo1',1,.9); flashScreen(COLOR[id]+'90'); toast(`🔓 ${NAMES[id].toUpperCase()} UNLOCKED! Pick him on Beast Select`); } }
@@ -2204,7 +2215,7 @@ function sceneStore(){
   S.onKey=(k,nav)=>{ const idx=BEASTS[bi], n=rowsN();
     if(nav==='back'){ wipe(()=>sceneMenu(true)); return; }
     if(k==='q'||k==='h'||k==='e'||k==='u'){ tab=(tab+((k==='e'||k==='u')?1:TABS.length-1))%TABS.length; ci=tab===0?cosOf(BEASTS[bi]):tab===3&&!cusOwned()?4:0; render(); sfx('tigerclaw',.3,1.1); return; }
-    if(tab===4&&(nav==='left'||nav==='right')) return;
+    if(tab>=4&&(nav==='left'||nav==='right')) return;
     if(nav==='left'||nav==='right'){ bi=(bi+(nav==='right'?1:-1)+BEASTS.length)%BEASTS.length; ci=tab===0?cosOf(BEASTS[bi]):Math.min(ci,rowsN()-1); render(); sfx('tigerclaw',.3); }
     else if(nav==='up'||nav==='down'){ ci=(ci+(nav==='down'?1:-1)+n)%n; render(); sfx('tigerclaw',.2,1.4); }
     else if(nav==='ok') act();
@@ -2235,10 +2246,10 @@ function sceneSelect(mode){
   div('vignette');
   const nameL=text('',59,246,482,76,46,'#fff',stage,'bigname'), nameR=text('???',769,246,482,76,46,'#fff',stage,'bigname');
   const tagL=div('tag'); Object.assign(tagL.style,{left:'250px',top:'205px',background:'#d62020'}); tagL.textContent='P1';
-  const tagR=div('tag'); Object.assign(tagR.style,{left:'960px',top:'205px',background:'#2060e0'}); tagR.textContent=mode==='versus'||mode==='tagvs'?'P2':'CPU';
+  const tagR=div('tag'); Object.assign(tagR.style,{left:'960px',top:'205px',background:'#2060e0'}); tagR.textContent=mode==='versus'||mode==='tagvs'?'P2':mode==='cpuvs'?'CPU 2':'CPU';
   PAD.p2ok=mode==='versus'||mode==='tagvs';
   const ranked=mode==='ghost'||mode==='online'||mode==='p2p'||mode==='rankq', tagSel=mode==='tag'||mode==='tagvs'||mode==='tagprac'||(ranked&&!!SET.netTag), T1=[], T2=[];
-  const modeTxt=text({arcade:'ARCADE — BEAST TOWER',versus:'VERSUS',practice:'PRACTICE',moves:'MOVE LIST — pick a beast to see its commands',tagprac:'TAG TEAM PRACTICE — pick 2 beasts',tag:'TAG TEAM — pick 2 beasts (vs CPU)',tagvs:'TAG TEAM VS — each player picks 2 beasts',ghost:'GHOST MODE — OFFLINE RANKED (no boss)',online:'ONLINE — PICK YOUR BEAST (no boss)',p2p:'ONLINE ROOM CODE — PICK YOUR BEAST',rankq:'RANKED ONLINE — PICK YOUR BEAST (no boss)'}[mode]+(ranked&&SET.netTag?'  ·  TAG TEAM: PICK 2 BEASTS':''),0,690,1280,30,18,'#ffcf3a'); modeTxt.style.textShadow='2px 2px 0 #000';
+  const modeTxt=text({arcade:'ARCADE — BEAST TOWER',versus:'VERSUS',cpuvs:'CPU VS CPU — pick both beasts',practice:'PRACTICE',moves:'MOVE LIST — pick a beast to see its commands',tagprac:'TAG TEAM PRACTICE — pick 2 beasts',tag:'TAG TEAM — pick 2 beasts (vs CPU)',tagvs:'TAG TEAM VS — each player picks 2 beasts',ghost:'GHOST MODE — OFFLINE RANKED (no boss)',online:'ONLINE — PICK YOUR BEAST (no boss)',p2p:'ONLINE ROOM CODE — PICK YOUR BEAST',rankq:'RANKED ONLINE — PICK YOUR BEAST (no boss)'}[mode]+(ranked&&SET.netTag?'  ·  TAG TEAM: PICK 2 BEASTS':''),0,690,1280,30,18,'#ffcf3a'); modeTxt.style.textShadow='2px 2px 0 #000';
   const help=text('',0,4,1280,22,14,'#fff'); help.style.textShadow='1px 1px 0 #000'; help.style.fontWeight='normal';
   RINGS.forEach(([x,y],i)=>{ const h=div('hot'); rect(h,x-80,y-80,160,160); h.onclick=()=>{ if(!controls) return; if(dlc) return; if(cur!==i+1) setCur(i+1,true); else S.onKey('x','ok'); }; });
   if(isTouch){ const b=text('◀ BACK',10,10,120,40,18,'#fff'); b.style.pointerEvents='auto'; b.style.cursor='pointer'; b.onclick=()=>S.onKey('escape','back'); }
@@ -2278,7 +2289,7 @@ function sceneSelect(mode){
     if(sound) sfx('tigerclaw',.2);
     preview();
   }
-  function helpText(){ help.textContent=isTouch?'Tap a beast to choose it, tap again to lock in':(who==='p1'?'P1':'P2')+':  A/D/W/S or Arrows = move   ·   J / Enter = select   ·   Q / E or LB / RB = DLC BEASTS   ·   Esc = back'; }
+  function helpText(){ help.textContent=isTouch?'Tap a beast to choose it, tap again to lock in':(mode==='cpuvs'?(who==='p1'?'CPU 1':'CPU 2'):who==='p1'?'P1':'P2')+':  A/D/W/S or Arrows = move   ·   J / Enter = select   ·   Q / E or LB / RB = DLC BEASTS   ·   Esc = back'; }
   function lock(){
     const {s,name}=sideOf(); stopRoll();
     let idx=cur-1; if(idx===RANDOM) idx=pick(MYROSTER());
@@ -2329,7 +2340,7 @@ function sceneSelect(mode){
       const nm=who==='p1'?nameL:nameR; later(300,()=>{ nm.textContent=NAMES[side[0]]+' & '+NAMES[side[1]]; });
       if(who==='p1'&&ranked){ p1=T1[0]; finish(); return; }
       if(who==='p1'){ p1=T1[0]; if(mode==='tagvs'){ who='p2'; refresh(); helpText(); } else { ladderCache=null; cpuPick(); } } else { p2=T2[0]; finish(); } }
-    else if(nav==='ok'){ if(who==='p1'){ p1=lock(); if(mode==='versus'){ who='p2'; refresh(); helpText(); } else { ladderCache=null; cpuPick(); } } else { p2=lock(); finish(); } }
+    else if(nav==='ok'){ if(who==='p1'){ p1=lock(); if(mode==='versus'||mode==='cpuvs'){ who='p2'; refresh(); helpText(); } else { ladderCache=null; cpuPick(); } } else { p2=lock(); finish(); } }
   };
   S.frame=dt=>{
     fx.step(dt*60); fx.draw(); GLR.clear();
@@ -2553,7 +2564,7 @@ async function sceneMatch(p1){
     st.dataset.s='Rival found! Connecting';
     try{ mroom=await lobby.join(name); }catch(e){ done=false; search(); return; }
     if(scene!==S){ try{ mroom.leave(); }catch(e){} return; }
-    const stage0=pick(STAGE_IDS.filter(x=>x!==BOSS));
+    const stage0=pick(STAGE_IDS.filter(x=>x!==BOSS&&stgOwned(x)));
     mroom.presence({hi:{c:p1,tm:okTeam(NETTEAM)&&NETTEAM[0]===p1?NETTEAM:null,r:me.r,st:stage0,v:NET_VER}}).catch(()=>{});
     let waited=0; const w=every(100,()=>{ if(scene!==S) return; waited+=100; let rp=[]; try{ rp=mroom.peers(); }catch(e){}
       const op=rp.find(p=>!p.sameTab&&p.presence&&p.presence.hi&&p.presence.hi.v===NET_VER);
@@ -3003,13 +3014,14 @@ async function sceneLobby(p1){ p1=OKB(p1);
       if(alone<0) alone=0; if(++alone===8) LOBBY.sys(ps.length?ps.length+' other '+(ps.length>1?'people have':'person has')+' the game open but '+(ps.length>1?'are':'is')+' not in the lobby yet — they need to go to BEAST MODE → ONLINE LOBBY.':'Nobody else is here yet. On the other PC open this SAME published game link (not the ZIP), then BEAST MODE → ONLINE LOBBY. A different Claude account needs the game shared with it first.'); }); }
 }
 
-function stageOf(o){ if(o.stage!==undefined) return o.stage; const h=(o.mode==='practice'||o.mode==='tagprac'||o.mode==='moves')?o.p1:o.p2; return h===RANDOM?0:h; }
+function stageOf(o){ if(o.stage!==undefined) return o.stage; const h=(o.mode==='practice'||o.mode==='tagprac'||o.mode==='moves')?o.p1:o.p2; const id=h===RANDOM?0:h;
+  if(stgOwned(id)) return id; const own=STAGE_IDS.filter(x=>x!==BOSS&&stgOwned(x)); return own[(id*7)%own.length]; }
 // ====================================================================== STAGE SELECT (Versus & Practice)
 const STAGE_IDS=[0,1,2,3,4,5,6,7,8,9,10,12,15,16,19,20,21,22];
 function sceneStage(o){
   const S=clearScene();
   const home=stageOf({...o,stage:undefined});
-  let cur=STAGE_IDS.indexOf(home), controls=true, musicT=null, t0=null;
+  let cur=Math.max(0,STAGE_IDS.indexOf(home)), controls=true, musicT=null, t0=null;
   const N=STAGE_IDS.length+1;                                     // + random
   const bgLayer=div('layer'); bgLayer.appendChild(STAGE.c); STAGE.load(home);
   const fx=new FX(stage);
@@ -3026,6 +3038,8 @@ function sceneStage(o){
     if(i<STAGE_IDS.length){ const id=STAGE_IDS[i]; lab.textContent=STAGE.names[id]; const im=document.createElement('img'); im.className='sthumb'; c.prepend(im); c.im=im; c.id=id;
       const ic=document.createElement('img'); ic.src=IMG(SEL_HEAD[id]); ic.className='sicon'; c.appendChild(ic); }
     else { lab.textContent='Random'; c.classList.add('srand'); const q=div('sq',c); q.textContent='?'; }
+    if(i<STAGE_IDS.length&&!stgOwned(STAGE_IDS[i])){ const sid=STAGE_IDS[i], lk=div('',c); Object.assign(lk.style,{position:'absolute',inset:0,background:'rgba(0,0,0,.62)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
+        font:"900 12px 'Arial Black',Impact,sans-serif",color:'#ffd76a',textShadow:'1px 1px 0 #000',borderRadius:'inherit',pointerEvents:'none',zIndex:3}); lk.innerHTML='<div style="font-size:22px;line-height:24px">🔒</div>'+stgPrice(sid).toLocaleString(); }
     c.onclick=()=>{ if(!controls) return; if(cur!==i){ setCur(i,true); } else S.onKey('x','ok'); };
     cards.push(c); }
   // thumbnails: render each stage once (cached)
@@ -3033,7 +3047,7 @@ function sceneStage(o){
   function setCur(i,sound){
     cur=(i+N)%N; cards.forEach((c,k)=>c.classList.toggle('on',k===cur));
     const id=cur<STAGE_IDS.length?STAGE_IDS[cur]:null;
-    if(id!==null){ STAGE.load(id); nm.textContent=STAGE.names[id].toUpperCase(); sub.textContent=(id===home?'★ HOME STAGE OF ':'HOME STAGE OF ')+NAMES[id].toUpperCase(); song.textContent='♪ '+STAGE.songs[id]; }
+    if(id!==null){ STAGE.load(id); nm.textContent=STAGE.names[id].toUpperCase(); sub.textContent=!stgOwned(id)?'🔒 DLC STAGE — buy it in SHOP → DLC STAGES for '+stgPrice(id).toLocaleString()+' Beast Coins':(id===home?'★ HOME STAGE OF ':'HOME STAGE OF ')+NAMES[id].toUpperCase(); song.textContent='♪ '+STAGE.songs[id]; }
     else { nm.textContent='RANDOM STAGE'; sub.textContent='LET FATE DECIDE'; song.textContent='♪ ???'; }
     nm.style.setProperty('--c',id!==null?COLOR[id]:'#f90'); restartAnim(nm,'pop');
     if(sound) sfx('tigerclaw',.25);
@@ -3044,7 +3058,8 @@ function sceneStage(o){
     if(nav==='right') setCur(cur+1,true); else if(nav==='left') setCur(cur-1,true);
     else if(nav==='down') setCur(cur<10?Math.min(cur+10,N-1):cur,true); else if(nav==='up') setCur(cur>=10?cur-10:cur,true);
     else if(nav==='back'){ controls=false; wipe(()=>sceneSelect(o.mode)); }
-    else if(nav==='ok'){ controls=false; const id=cur<STAGE_IDS.length?STAGE_IDS[cur]:pick(STAGE_IDS);
+    else if(nav==='ok'&&cur<STAGE_IDS.length&&!stgOwned(STAGE_IDS[cur])){ const id=STAGE_IDS[cur]; sfx('tigerclaw',.6,.6); toast(`🔒 ${STAGE.names[id]} is locked — buy it in SHOP → DLC STAGES for ${stgPrice(id).toLocaleString()} Beast Coins`); }
+    else if(nav==='ok'){ controls=false; const id=cur<STAGE_IDS.length?STAGE_IDS[cur]:pick(STAGE_IDS.filter(stgOwned));
       if(cur>=STAGE_IDS.length){ STAGE.load(id); nm.textContent=STAGE.names[id].toUpperCase(); }
       sfx('tigerlogo'); flashScreen('#fff8'); cards[cur].classList.add('picked');
       later(800,()=>wipe(()=>sceneVS({...o,stage:id}))); }
@@ -3073,7 +3088,7 @@ function sceneVS(o){
   const tagO=!!o.team1, n1=text(tagO?NAMES[o.team1[0]]+' & '+NAMES[o.team1[1]]:dispName(o.p1,VC[0]),20,620,600,70,tagO?40:54,'#fff',stage,'bigname'), n2=text(tagO?NAMES[o.team2[0]]+' & '+NAMES[o.team2[1]]:dispName(p2,VC[1]),660,620,600,70,tagO?40:54,'#fff',stage,'bigname');
   n1.style.setProperty('--c',COLOR[o.p1]); n2.style.setProperty('--c',COLOR[p2]);
   // (move lists are no longer printed on the VS screen)
-  const sub=o.team1?(o.mode==='tagvs'?'TAG TEAM — PLAYER VS PLAYER':o.mode==='tagprac'?'TAG TEAM PRACTICE':'TAG TEAM BATTLE'):o.mode==='ghost'?`GHOST BATTLE #${o.ghost.n} — vs ${o.ghost.name}`:o.mode==='online'?(o.net.friendly?'FRIENDLY MATCH (unranked)':'ONLINE RANKED MATCH'):o.mode==='arcade'?(p2===BOSS?'BEAST TOWER — FINAL FLOOR':`BEAST TOWER — FLOOR ${o.floor+1} / ${o.ladder.length}`):o.mode==='versus'?'PLAYER 1  vs  PLAYER 2':'PRACTICE';
+  const sub=o.team1?(o.mode==='tagvs'?'TAG TEAM — PLAYER VS PLAYER':o.mode==='tagprac'?'TAG TEAM PRACTICE':'TAG TEAM BATTLE'):o.mode==='cpuvs'?'CPU VS CPU — EXHIBITION':o.mode==='ghost'?`GHOST BATTLE #${o.ghost.n} — vs ${o.ghost.name}`:o.mode==='online'?(o.net.friendly?'FRIENDLY MATCH (unranked)':'ONLINE RANKED MATCH'):o.mode==='arcade'?(p2===BOSS?'BEAST TOWER — FINAL FLOOR':`BEAST TOWER — FLOOR ${o.floor+1} / ${o.ladder.length}`):o.mode==='versus'?'PLAYER 1  vs  PLAYER 2':'PRACTICE';
   const st=text(sub,0,36,1280,50,32,'#ffcf3a'); st.style.textShadow='3px 3px 0 #000,0 0 14px #f80';
   if(window.STAGE&&STAGE.names[stageOf(o)]){ const sn=text('STAGE: '+STAGE.names[stageOf(o)].toUpperCase(),0,84,1280,30,20,'#fff'); sn.style.textShadow='2px 2px 0 #000'; sn.style.letterSpacing='3px'; }
   const A={pup:new Puppet(o.p1),t:0}, B={pup:new Puppet(p2),t:.7}; if(!tagO){ A.pup.costume=VC[0]; B.pup.costume=VC[1]; }
@@ -3674,10 +3689,10 @@ function sceneFight(o){
       if(cheatBoss){ cheatBoss=false; o.bossPass=true; }                                          // cheat used up by this match
       else { sceneSelect(o.mode); toast('🔒 Enter the cheat code again to play the boss'); return; } } }
   const S=clearScene();
-  const movesM=o.mode==='moves', practice=o.mode==='practice'||o.mode==='tagprac'||movesM, versus=o.mode==='versus'||o.mode==='tagvs', online=o.mode==='online', ghostM=o.mode==='ghost', tagM=!!(o.team1&&o.team2);
+  const movesM=o.mode==='moves', practice=o.mode==='practice'||o.mode==='tagprac'||movesM, cpuvsM=o.mode==='cpuvs', versus=o.mode==='versus'||o.mode==='tagvs'||cpuvsM, online=o.mode==='online', ghostM=o.mode==='ghost', tagM=!!(o.team1&&o.team2);
   const D=DIFFS[SET.diff], NEED=(online||ghostM)?2:Math.ceil(ROUNDS[SET.rounds]/2);
-  PAD.p2ok=versus;
-  const NT=o.net||{}, host=!!NT.host, ls=online?NT.side:0, isCPU=i=>i===1&&versus===false&&!online&&!movesM;
+  PAD.p2ok=versus&&!cpuvsM;
+  const NT=o.net||{}, host=!!NT.host, ls=online?NT.side:0, isCPU=i=>cpuvsM||(i===1&&versus===false&&!online&&!movesM);
   const AG=ghostM?o.ghost.ai:{agg:D.agg,zone:.12,jump:.004,block:D.block};
   const home=stageOf(o);                                  // the opponent's home stage (your own in Practice)
   playMusic('m_'+home,.38);
@@ -3728,7 +3743,7 @@ function sceneFight(o){
     const pt=div('portrait '+c,hud); pt.style.setProperty('--c',COLOR[f.idx]); const im=document.createElement('img'); im.src=IMG(SEL_HEAD[f.idx]); pt.appendChild(im); ptEls[i]=pt; ptImgs[i]=im;
     if(i) im.style.transform='translate(-50%,-50%) scaleX(-1)';
     const nm=div('pname '+c,hud); if(ghostM||online){ const r=i===ls?loadRank(o.mode,f.idx).r:(ghostM?o.ghost.r:(NT.oppRank||0)); hrank[i]=rankBadge(r,hud,(i===ls?(PROFILE.name&&online?PROFILE.name+' (YOU)':'YOU'):ghostM?'GHOST':(NT.oppName||'RIVAL'))+' · '+(o.mode==='ghost'?'offline':'online')); hrank[i].classList.add('hrank',c); }
-    nmEls[i]=nm; nm.textContent=(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume);
+    nmEls[i]=nm; nm.textContent=(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume);
     pips[i]=div('pips '+c,hud); pips[i].innerHTML='<i></i>'.repeat(NEED);
     if(tagM){ const pb=div('pbar '+c,hud); pb.nm=document.createElement('b'); pb.appendChild(pb.nm); const w=div('pbw',pb); pb.rec=document.createElement('i'); pb.rec.className='rec'; pb.hp=document.createElement('i'); pb.hp.className='hp'; w.append(pb.rec,pb.hp); pbars[i]=pb; }
     combos[i]=div('combo '+c,hud);
@@ -3736,7 +3751,7 @@ function sceneFight(o){
   });
   const timerEl=div('timer',hud); timerEl.onclick=()=>togglePause();
   const help=div('help',hud);
-  help.textContent=isTouch?'':versus?'P1: A/D move · W jump · H block · U I J K attack · O special · L tag   |   P2: ←/→ · ↑ · ↓ · 7 8 1 2 attack · 3 special · 4 tag · 5 block   |   Pad: X Y B A attack · RT/R2 special · RB/R1 tag · LB block   |   P = pause'
+  help.textContent=isTouch?'':cpuvsM?'CPU VS CPU  ·  sit back and watch  ·  P = pause  ·  Esc = quit':versus?'P1: A/D move · W jump · H block · U I J K attack · O special · L tag   |   P2: ←/→ · ↑ · ↓ · 7 8 1 2 attack · 3 special · 4 tag · 5 block   |   Pad: X Y B A attack · RT/R2 special · RB/R1 tag · LB block   |   P = pause'
                                    :'A/D move · W jump · H block · U I J K attack · O special · L tag   ·   '+KL(movesText(P[ls].idx,P[ls].set))+' (full meter)   ·   P pause · Esc quit';
   if(tagM&&!isTouch) help.textContent=(practice?'TAG PRACTICE · ':'')+(versus?'TAG: P1 = L / RB · P2 = 4   ·   ':'TAG = L / RB   ·   ')+'L as a move hits = TAG CANCEL (partner rushes in, combo continues)   ·   tag while the rival is juggled = TAG ASSAULT   ·   full bar ↓ + O = TAG TEAM FINISHER   ·   resting partners recover red life   ·   '+help.textContent;
   help.style.display='none';      // no controls line along the bottom of the fight
@@ -3758,6 +3773,7 @@ function sceneFight(o){
   // input
   function intent(i){
     const h=k=>held.has(k);
+    if(cpuvsM) return (P[i].ai.last=cpu(P[i],P[1-i]));
     if(movesM) return i===0?{left:h('dm_left'),right:h('dm_right'),up:h('dm_up'),down:h('dm_down'),block:h('dm_block')}:{};
     if(online){ if(i!==ls) return {left:h('n_left'),right:h('n_right'),up:h('n_up'),down:h('n_down'),block:h('n_block')};
       return {left:h('a')||h('arrowleft')||vpad.has('left'),right:h('d')||h('arrowright')||vpad.has('right'),up:h('w')||h('arrowup')||vpad.has('up'),down:h('s')||h('arrowdown')||vpad.has('down'),block:h('h')||vpad.has('block')}; }
@@ -3894,7 +3910,7 @@ function sceneFight(o){
     cine.dur=f.seq.reduce((a,q)=>a+q[0],0)+(s.kind==='outro'?.6:.25);
     if(cap) cap.remove();
     cap=div('cinecap '+(s.who?'right':'left')+(s.kind==='outro'?' outro':'')); cap.style.setProperty('--c',COLOR[f.idx]);
-    cap.innerHTML=s.kind==='intro'?`<small>${s.who?(versus?'PLAYER 2':'CHALLENGER'):(versus?'PLAYER 1':'')}</small><b>${dispName(f.idx,f.pup.costume)}</b><i>${cusSpec(f.idx,f.pup.costume)?'Custom Beast':c.title}</i>`:`<b>${dispName(f.idx,f.pup.costume)} WINS</b><i>“${c.quote}”</i>`;
+    cap.innerHTML=s.kind==='intro'?`<small>${s.who?(cpuvsM?'CPU 2':versus?'PLAYER 2':'CHALLENGER'):(cpuvsM?'CPU 1':versus?'PLAYER 1':'')}</small><b>${dispName(f.idx,f.pup.costume)}</b><i>${cusSpec(f.idx,f.pup.costume)?'Custom Beast':c.title}</i>`:`<b>${dispName(f.idx,f.pup.costume)} WINS</b><i>“${c.quote}”</i>`;
   }
   function stepCine(){
     const s=cine.list[cine.i], f=P[s.who]; cine.t+=1/60;
@@ -3926,7 +3942,7 @@ function sceneFight(o){
     if(ghostM||online){ rankedResults(w); return; }
     const youWin=w===0, tower=o.mode==='arcade', last=tower&&o.floor===o.ladder.length-1;
     if(tower){ const earn=youWin?(last?500:80+o.floor*20):25; addCoins(earn); later(1600,()=>toast('+'+earn+' Beast Coins  (total '+COINS+')')); }
-    let msg=versus?`PLAYER ${w+1} WINS`:youWin?(last?'TOWER COMPLETE!':'YOU WIN!'):'YOU LOSE';
+    let msg=cpuvsM?`${dispName(P[w].idx,P[w].pup.costume).toUpperCase()} WINS`:versus?`PLAYER ${w+1} WINS`:youWin?(last?'TOWER COMPLETE!':'YOU WIN!'):'YOU LOSE';
     if(tower&&youWin&&last&&o.p1!==BOSS){ const was=bossUnlocked(), now=addTowerClear(o.p1);
       later(1400,()=>{ const n=towerClears().length; if(now&&!was){ announce('DEVIL BEAST UNLOCKED!',70,3200,120); flashScreen('#ff0000aa'); sfx('tigerlogo1',1,.7); }
         else if(!was){ const t=text(`Tower cleared with ${NAMES[o.p1]} · ${n}/11 beasts — clear with all 11 to unlock the boss`,0,470,1280,30,20,'#ffcf3a'); t.style.textShadow='2px 2px 0 #000'; } }); }
@@ -4013,9 +4029,9 @@ function sceneFight(o){
     for(let q=0;q<18;q++) fx.add({t:'dust',x:f.x+(Math.random()-.5)*160,y:GROUND-Math.random()*f.pup.bh*SCALE,vx:(Math.random()-.5)*4,vy:-Math.random()*3,r:40,vr:2,max:30,col:'rgba(60,0,10,.6)'}); }
   function devilOff(f,quiet){ if(f.homeIdx===undefined) return; const i=P.indexOf(f); f.idx=f.homeIdx; f.pup=f.homePup; f.set=setOf(f.idx); f.dset=null; f.homeIdx=undefined; f.devilT=0; f.thirst=false;
     if(f.state==='attack'){ f.state='idle'; f.t=0; f.move=null; } f.useH={}; f.cds={}; hudBeast(i); if(!quiet){ callout(f,'BACK TO TIGER'); smoke(f.x); } }
-  function hudBeast(i){ const f=P[i]; ptImgs[i].src=IMG(SEL_HEAD[f.idx]); ptEls[i].style.setProperty('--c',COLOR[f.idx]); nmEls[i].textContent=(versus?(i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume); restartAnim(ptEls[i],'pop'); }
+  function hudBeast(i){ const f=P[i]; ptImgs[i].src=IMG(SEL_HEAD[f.idx]); ptEls[i].style.setProperty('--c',COLOR[f.idx]); nmEls[i].textContent=(versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume); restartAnim(ptEls[i],'pop'); }
   function hudTag(i){ if(!tagM) return; const f=P[i]; ptImgs[i].src=IMG(SEL_HEAD[f.idx]); ptEls[i].style.setProperty('--c',COLOR[f.idx]);
-    nmEls[i].textContent=(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume); restartAnim(ptEls[i],'pop'); }
+    nmEls[i].textContent=(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume); restartAnim(ptEls[i],'pop'); }
   function canTag(i){ const f=P[i], bn=benchOf(i); if(phase!=='fight'||frame<tagCD[i]||bn.hp<=0||bn.leaveT>0||f.tagDive) return false;
     if(['idle','walk','block','wdash'].includes(f.state)) return true;
     if(f.state==='attack'&&f.hitsLanded>0&&f.move!=='special') return true;                    // TAG CANCEL: any move that has hit can be cancelled into a tag
@@ -4388,7 +4404,7 @@ function sceneFight(o){
       if(f.dizzyT>0){ f.dizzyT--; if(frame%4===0){ const a=frame/7; fx.add({t:'spark',x:f.x+Math.cos(a)*55,y:GROUND-f.pup.bh*SCALE*.98+f.y+Math.sin(a)*12,vx:0,vy:-.3,max:10,col:'#ffe600',w:5}); } }
       if(f.state!=='attack') f.ghost=false;
       if(f.devilT>0){ f.devilT--; if(frame%4===0) fx.add({t:'spark',x:f.x+(Math.random()-.5)*110,y:GROUND+f.y-f.pup.bh*SCALE*Math.random(),vx:0,vy:-1.8,max:20,col:Math.random()<.5?'#ff2040':'#5a0010',w:5});
-        if(f.devilT%60===0) nmEls[i].textContent=(versus?(i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume)+' ('+(f.devilT/60)+'s)';
+        if(f.devilT%60===0) nmEls[i].textContent=(versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume)+' ('+(f.devilT/60)+'s)';
         if(f.devilT===0&&f.state!=='attack'&&f.state!=='hit'&&f.state!=='juggle'&&f.state!=='down') devilOff(f); else if(f.devilT===0) f.devilT=1; }
       if(f.boost>0){ f.boost--; if(frame%3===0) fx.add({t:'spark',x:f.x+(Math.random()-.5)*110,y:GROUND+f.y-f.pup.bh*SCALE*Math.random(),vx:0,vy:-2.2,max:20,col:Math.random()<.5?'#ffd040':'#ff8a00',w:5}); if(f.boost===0) callout(f,'BOOSTER OVER'); }
       if(f.night>0){ f.night--; f.ghost=true; if(frame%4===0) fx.add({t:'spark',x:f.x+(Math.random()-.5)*90,y:GROUND+f.y-f.pup.bh*SCALE*Math.random(),vx:0,vy:-1.2,max:22,col:'#5a4ab8',w:5}); if(f.night===0) callout(f,'NIGHT ENDS'); }
