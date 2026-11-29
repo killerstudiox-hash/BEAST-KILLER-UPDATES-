@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.11', GAME_NOTES='CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.12', GAME_NOTES='Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -333,6 +333,60 @@ if(window.BK_LIVE&&window.parent!==window){ try{ const OP=window.parent;
       window.dispatchEvent(new KeyboardEvent(e.type,{key:e.key,code:e.code,repeat:e.repeat,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,bubbles:true,cancelable:true})); };
     ['keydown','keyup'].forEach(t=>OP.addEventListener(t,fwd,true)); OP.addEventListener('pointerdown',()=>{ try{ window.focus(); }catch(x){} },true); }
 }catch(e){} }
+// ---------------------------------------------------------------- SAVED MATCHES (REPLAYS)
+const RDB={ db:null, MAX:30,
+  open(){ if(this.db) return Promise.resolve(this.db); return new Promise((ok,no)=>{ try{ const r=indexedDB.open('bk_replays',1);
+    r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta',{keyPath:'id'}); if(!d.objectStoreNames.contains('data')) d.createObjectStore('data',{keyPath:'id'}); };
+    r.onsuccess=()=>{ this.db=r.result; ok(this.db); }; r.onerror=()=>no(r.error); }catch(e){ no(e); } }); },
+  tx(st,mode,fn){ return this.open().then(d=>new Promise((ok,no)=>{ const t=d.transaction(st,mode); let out; t.oncomplete=()=>ok(out); t.onerror=()=>no(t.error); out=fn(t); })); },
+  async pack(obj){ const txt=JSON.stringify(obj); if(window.CompressionStream){ try{ const st=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip')); return {z:1,b:new Uint8Array(await new Response(st).arrayBuffer())}; }catch(e){} } return {z:0,b:txt}; },
+  async unpack(d){ if(!d) return null; if(d.z){ const st=new Blob([d.b]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(st).text()); } return JSON.parse(d.b); },
+  async save(meta,rec){ const p=await this.pack(rec); meta.kb=Math.round((p.b.length||p.b.byteLength||0)/1024);
+    await this.tx(['meta','data'],'readwrite',t=>{ t.objectStore('meta').put(meta); t.objectStore('data').put({id:meta.id,...p}); });
+    const L=await this.list(); const extra=L.filter(m=>!m.star).slice(this.MAX); for(const m of extra) await this.del(m.id); return meta; },
+  list(){ return this.tx(['meta'],'readonly',t=>{ const out=[]; t.objectStore('meta').openCursor().onsuccess=e=>{ const c=e.target.result; if(c){ out.push(c.value); c.continue(); } }; return out; }).then(L=>L.sort((a,b)=>b.date-a.date)); },
+  async get(id){ let d=null; await this.tx(['data'],'readonly',t=>{ t.objectStore('data').get(id).onsuccess=e=>{ d=e.target.result; }; }); return this.unpack(d); },
+  del(id){ return this.tx(['meta','data'],'readwrite',t=>{ t.objectStore('meta').delete(id); t.objectStore('data').delete(id); }); },
+  star(m){ m.star=!m.star; return this.tx(['meta'],'readwrite',t=>{ t.objectStore('meta').put(m); }); } };
+function sceneReplays(){
+  const S=clearScene(); const fx=new FX(stage); stopMusic(); playMusic('menu',.35);
+  const bg=div('layer'); bg.style.background='radial-gradient(ellipse at 50% 30%,#2a1a08,#050403 75%)';
+  const box=div('opts'); box.classList.add('big'); Object.assign(box.style,{left:'190px',top:'40px',width:'900px',height:'640px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
+  const h=document.createElement('h2'); h.textContent='🎬 REPLAYS'; box.appendChild(h);
+  const sub=div('ohint',box); sub.style.cssText='text-align:center;font-size:14px;margin:-4px 0 12px;color:#cbb994'; sub.textContent='Every match you finish is recorded here. The newest '+RDB.MAX+' are kept — ★ star one to keep it forever.';
+  const list=div('',box); Object.assign(list.style,{flex:'1',overflow:'hidden',display:'flex',flexDirection:'column',gap:'8px'});
+  const help=div('shint',box); help.style.cssText='margin-top:10px;text-align:center;font:bold 13px Arial;color:#9a8c70;white-space:pre'; help.textContent=isTouch?'Tap a match to watch it':'W / S  choose      J  watch      F  ★ keep      X  delete      Esc  back';
+  let L=[], sel=0, top=0; const VIS=8;
+  const ago=d=>{ const x=new Date(d); return x.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+x.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); };
+  const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  function draw(){ list.innerHTML='';
+    if(!L.length){ const e=div('ohint',list); e.style.cssText='margin:auto;text-align:center;font:bold 18px Arial;color:#cbb994;line-height:1.6'; e.innerHTML='No saved matches yet.<br><small style="color:#9a8c70">Play any match (Arcade, Versus, CPU VS CPU, Ghost, Online) — it saves here when it ends.</small>'; return; }
+    sel=clamp(sel,0,L.length-1); if(sel<top) top=sel; if(sel>=top+VIS) top=sel-VIS+1;
+    L.slice(top,top+VIS).forEach((m,q)=>{ const i=top+q, r=div('orow',list); Object.assign(r.style,{height:'56px',margin:0,padding:'0 16px',display:'flex',alignItems:'center',gap:'14px',borderRadius:'12px',cursor:'pointer',
+        background:i===sel?'linear-gradient(90deg,rgba(255,170,40,.25),rgba(255,120,0,.06))':'rgba(255,255,255,.045)',border:'2px solid '+(i===sel?'#ffb000':'rgba(255,255,255,.06)'),opacity:i===sel?1:.8});
+      const hd=document.createElement('img'); hd.src=IMG(SEL_HEAD[m.h0]); Object.assign(hd.style,{width:'40px',height:'40px',borderRadius:'50%',border:'2px solid '+(COLOR[m.h0]||'#fff')}); r.appendChild(hd);
+      const vs=document.createElement('b'); vs.textContent='VS'; vs.style.cssText='font:900 italic 14px Arial;color:#ffd040;width:auto'; r.appendChild(vs);
+      const hd2=document.createElement('img'); hd2.src=IMG(SEL_HEAD[m.h1]); Object.assign(hd2.style,{width:'40px',height:'40px',borderRadius:'50%',border:'2px solid '+(COLOR[m.h1]||'#fff')}); r.appendChild(hd2);
+      const t=div('',r); t.style.cssText='flex:1;min-width:0;line-height:1.25'; t.innerHTML=`<div style="font:900 17px Arial;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.star?'★ ':''}${esc(m.title)}</div><div style="font:bold 13px Arial;color:#bfae88;white-space:nowrap">${esc(m.mode)}  ·  ${mmss(m.len)}  ·  winner: ${esc(m.win)}</div>`;
+      const d=div('',r); d.style.cssText='font:bold 13px Arial;color:#9a8c70;text-align:right;white-space:nowrap'; d.textContent=ago(m.date);
+      r.onclick=e=>{ e.stopPropagation(); if(sel===i) watch(); else { sel=i; draw(); } }; });
+    if(L.length>VIS){ const more=div('ohint',list); more.style.cssText='text-align:center;font:bold 12px Arial;color:#9a8c70'; more.textContent=`${sel+1} / ${L.length}`; } }
+  const esc=t=>String(t||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let busy=false;
+  async function watch(){ const m=L[sel]; if(!m||busy) return; busy=true; sub.textContent='Loading replay…';
+    try{ const rec=await RDB.get(m.id); if(!rec||!rec.F||!rec.F.length) throw 0; sfx('tigerlogo',.6); wipe(()=>sceneFight({...rec.o,mode:'replay',rec,meta:m})); }
+    catch(e){ busy=false; sub.textContent='This replay could not be opened.'; } }
+  RDB.list().then(x=>{ L=x; draw(); }).catch(()=>{ sub.textContent='Replays are not available in this browser.'; });
+  draw();
+  S.onKey=(k,nav)=>{ if(busy) return;
+    if(nav==='up'){ sel--; if(sel<0) sel=L.length-1; draw(); sfx('tigerclaw',.2,1.4); }
+    else if(nav==='down'){ sel++; if(sel>=L.length) sel=0; draw(); sfx('tigerclaw',.2,1.4); }
+    else if(nav==='ok'||k==='j') watch();
+    else if(k==='f'&&L[sel]){ RDB.star(L[sel]).then(draw); sfx('tigerclaw',.4,1.2); }
+    else if((k==='x'||k==='delete')&&L[sel]){ const m=L[sel]; RDB.del(m.id).then(()=>RDB.list()).then(x=>{ L=x; draw(); toast('Replay deleted'); }); }
+    else if(nav==='back'){ wipe(()=>sceneMenu(true)); } };
+  S.frame=(dt)=>{ fx.step(dt*60); if(Math.random()<.1) fx.embers(1,{x:0,y:700,w:1280,h:30}); fx.draw(); };
+}
 // run a game version inside this page (keeps the same saves: coins, ranks, custom beasts, settings)
 window.bkMount=html=>{ window.BK_HANDOFF=true; try{ stopMusic(); }catch(e){} try{ PAD.learn=true; }catch(e){}
   document.body.innerHTML=''; Object.assign(document.body.style,{margin:0,overflow:'hidden',background:'#000'});
@@ -400,7 +454,7 @@ class Spr{
 }
 function text(s,x,y,w,h,size,color,parent=stage,cls){ const d=div('txt'+(cls?' '+cls:''),parent); rect(d,x,y,w,h); d.style.fontSize=size+'px'; d.style.color=color; d.textContent=s; return d; }
 function toast(msg){ const t=div('toast'); t.textContent=msg; setTimeout(()=>t.remove(),1500); }
-function flashScreen(color='#fff',parent=stage){ if(SET.flash===1) return; const f=div('flash',parent); f.style.background=color; setTimeout(()=>f.remove(),400); }
+function flashScreen(color='#fff',parent=stage){ if(window._recHook) _recHook('f',color); if(SET.flash===1) return; const f=div('flash',parent); f.style.background=color; setTimeout(()=>f.remove(),400); }
 
 // claw-slash wipe between screens
 let wiping=false;
@@ -421,7 +475,7 @@ function saveVol(){ try{ localStorage.setItem('bk_vol',JSON.stringify(VOL)); }ca
 let musicBase=.6;
 function playMusic(name,vol=.6){ musicBase=vol; music.volume=clamp(vol*VOL.music,0,1); if(musicName===name && !music.paused) return; musicName=name; music.src=`assets/${name}.mp3`; music.play().catch(()=>{}); }
 function stopMusic(){ music.pause(); musicName=''; }
-function sfx(name,vol=1,rate=1){ const a=new Audio(`assets/${name}.mp3`); a.volume=clamp(vol*VOL.sfx,0,1); a.playbackRate=rate; a.preservesPitch=false; a.play().catch(()=>{}); }
+function sfx(name,vol=1,rate=1){ if(window._recHook) _recHook('s',name,vol,rate); const a=new Audio(`assets/${name}.mp3`); a.volume=clamp(vol*VOL.sfx,0,1); a.playbackRate=rate; a.preservesPitch=false; a.play().catch(()=>{}); }
 
 // ---- input -----------------------------------------------------------
 const held=new Set(), buf={};
@@ -1756,7 +1810,7 @@ const MENU=[
   {label:'VERSUS',     x:241, y:448,w:146,h:46,color:'#00C0FF',desc:'< 1 VS 1  ·  ONLINE  ·  TAG TEAM >',             claw:66,ring:[317,329],off:[-58,-27]},
   {label:'BEAST MODE',x:397, y:449,w:237,h:49,color:'#FF0000',desc:'< Ranked: Ghost Mode & Online >',          claw:56,ring:[518,331],off:[-50,-3]},
   {label:'SHOP',      x:640, y:447,w:162,h:49,color:'#FF9FFF',desc:'< Beast Store  ·  Create a Beast >', claw:67,ring:[725,337],off:[-50,-12]},
-  {label:'PRACTICE',   x:849, y:448,w:180,h:45,color:'#8000FF',desc:'< Practice  ·  Tag  ·  Move List  >',claw:68,ring:[941,334],off:[-50,-10]},
+  {label:'PRACTICE',   x:849, y:448,w:180,h:45,color:'#8000FF',desc:'< Practice  ·  Tag  ·  Move List  ·  Replays >',claw:68,ring:[941,334],off:[-50,-10]},
   {label:'OPTIONS',     x:1070,y:449,w:180,h:48,color:'#FFFFFF',desc:'< Settings  >',                   claw:43,ring:[1154,329],off:[-50,-12]},
 ];
 const MENU_HEADS=[[84,123,310,[70,72,55,55,55]],[94,316,303,[95,96,96,97,97]],[93,525,311,[42,74,76,50,50]],
@@ -1786,7 +1840,7 @@ function menuCss(){ if(document.getElementById('bkMenuCss')) return; const st=do
   .mhint{position:absolute;left:300px;top:664px;width:680px;text-align:center;font:900 12px Arial,sans-serif;letter-spacing:2px;color:#cbb88a;text-shadow:1px 1px 0 #000;pointer-events:none}`;
   document.head.appendChild(st); }
 
-function sceneMenu(skipTitle){
+function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   const S=clearScene();
   const temple=new Spr(1,717,356); menuCss();
   const has3=!!(window.STAGE&&STAGE.ok), bg3=div('layer'); bg3.style.filter='brightness(.62) saturate(1.15)'; bg3.style.opacity='0'; bg3.style.transition='opacity .9s'; let stId=-1, stT=0, stBusy=false;
@@ -1849,7 +1903,12 @@ function sceneMenu(skipTitle){
     later(1000,()=>{ stopMusic(); wipe(()=>mode==='beasthub'?sceneBeastHub():mode==='store'?sceneStore():sceneSelect(mode)); });
   }
   function nextStage(){ if(!has3||stBusy) return; stBusy=true; bg3.style.opacity='0'; later(stId<0?0:900,()=>{ if(scene!==S) return; let id; do id=MSTAGES[Math.floor(Math.random()*MSTAGES.length)]; while(id===stId); stId=id; STAGE.load(id); if(STAGE.c.parentNode!==bg3) bg3.appendChild(STAGE.c); bg3.style.opacity='1'; stT=0; stBusy=false; }); }
-  let updBan=null;
+  let updBan=null, whoPill=null;
+  const paintWho=()=>{ if(scene!==S) return; if(!whoPill){ whoPill=M(div('mhint')); Object.assign(whoPill.style,{top:'52px',left:'24px',width:'auto',padding:'6px 14px',borderRadius:'12px',background:'rgba(0,0,0,.6)',border:'2px solid #2fc04a',color:'#fff',font:"900 14px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20});
+      whoPill.onclick=e=>{ e.stopPropagation(); openWho(); }; }
+    const L=PRES.B?PRES.online():null, rk=L?L.filter(x=>PST[x.st][1]==='ranked').length:0;
+    whoPill.innerHTML=L?`<span style="color:#6ee07a">●</span> ${L.length} ONLINE${rk?` · <span style="color:#ff7a5a">${rk} IN RANKED</span>`:''} <small style="font:bold 11px Arial;color:#bbb">· WHO? (Y)</small>`:'<span style="color:#888">●</span> ONLINE… <small style="font:bold 11px Arial;color:#bbb">(Y)</small>'; };
+  later(300,paintWho); const whoIv=every(1500,()=>{ if(scene!==S){ clearInterval(whoIv); return; } paintWho(); });
   const showUpd=j=>{ if(!GH.newer(j)||updBan||scene!==S) return; updBan=M(div('mhint')); Object.assign(updBan.style,{top:'8px',left:'24px',width:'auto',padding:'8px 16px',borderRadius:'12px',background:'linear-gradient(90deg,#d8202a,#ff7a00)',color:'#fff',font:"900 15px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20,boxShadow:'0 0 18px rgba(255,90,0,.6)'});
     updBan.textContent='⬆ UPDATE v'+j.version+' AVAILABLE — click or press U'; updBan.onclick=e=>{ e.stopPropagation(); openUpdate(j); }; toast('⬆ Update v'+j.version+' is out — press U'); };
   function enterMenu(){
@@ -1862,12 +1921,12 @@ function sceneMenu(skipTitle){
   function openVsChooser(prac){
     controls=false; sfx('tigerclaw',.5); const box=div('opts'); const h=document.createElement('h2'); h.textContent=prac?'PRACTICE':'VERSUS'; box.appendChild(h);
     const MI=prac?4:1; box.classList.add('big'); Object.assign(box.style,{top:'150px',width:'760px',left:'260px'});
-    const items=prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['CPU VS CPU','Pick 2 beasts and a stage · watch them fight','cpuvs'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
+    const items=prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves'],['REPLAYS','Watch your saved matches again','replays']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['CPU VS CPU','Pick 2 beasts and a stage · watch them fight','cpuvs'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
     const els=items.map(([t,d,m],i)=>{ const r=div('orow',box); const b=document.createElement('b'); b.textContent=t; b.style.width='auto'; b.style.whiteSpace='nowrap'; r.appendChild(b); const sp=document.createElement('span'); sp.textContent=d; sp.style.flex='1'; sp.style.textAlign='right'; r.appendChild(sp); r.onclick=ev=>{ ev.stopPropagation(); sel=i; go(); }; return r; });
     const hint=div('ohint',box); hint.textContent='W/S choose · J select · Esc back';
     const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel)); show();
     const close=()=>{ box.remove(); opts=null; controls=true; };
-    const go=()=>{ let mode=items[sel][2]; if(mode==='p2p'||mode==='rankq'||mode.endsWith('+t')){ SET.netTag=mode.endsWith('+t')?1:0; saveSet(); mode=mode.replace('+t',''); } box.remove(); opts=null; heads[MI].anim(MENU_HEADS[MI][3]); flashScreen(MENU[MI].color+'80'); sfx('tigerlogo'); later(900,()=>{ stopMusic(); wipe(()=>sceneSelect(mode)); }); };
+    const go=()=>{ let mode=items[sel][2]; if(mode==='p2p'||mode==='rankq'||mode.endsWith('+t')){ SET.netTag=mode.endsWith('+t')?1:0; saveSet(); mode=mode.replace('+t',''); } box.remove(); opts=null; heads[MI].anim(MENU_HEADS[MI][3]); flashScreen(MENU[MI].color+'80'); sfx('tigerlogo'); later(900,()=>{ stopMusic(); wipe(()=>mode==='replays'?sceneReplays():sceneSelect(mode)); }); };
     box.onclick=ev=>ev.stopPropagation(); setTimeout(()=>stage.addEventListener('click',()=>{ if(opts) close(); },{once:true}),0);
     opts=(k,nav)=>{ if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+items.length)%items.length; show(); sfx('tigerclaw',.2); } else if(nav==='ok') go(); else if(nav==='back') close(); };
   }
@@ -1954,6 +2013,7 @@ function sceneMenu(skipTitle){
   S.onKey=(k,nav)=>{
     if(opts){ opts(k,nav); return; }
     if(k==='u'&&updBan&&GH.latest&&phase!=='leaving'){ openUpdate(GH.latest); return; }
+    if(k==='y'&&!opts&&phase!=='leaving'&&phase!=='title'){ openWho(); return; }
     if(phase==='title'){ if(canPress){ canPress=false; phase='leaving'; sfx('tigerlogo'); press.remove(); flashScreen('#ffb000');
         logo.anim([4,6,5,7,9,8,11,12,4,4,4,14]); later(1000,enterMenu); } return; }
     if(!controls) return;
@@ -2023,7 +2083,7 @@ function storeCss(){
     .bks-off{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:#3a0d0d;border:1px solid #ff5a5a;color:#ff9a9a;font:900 11px Arial,sans-serif;letter-spacing:1px;vertical-align:middle}`; document.head.appendChild(st); }
 }
 // ---------- CREATE A BEAST (opened from the Beast Store)
-function sceneCreate(startSlot){
+function sceneCreate(startSlot){ try{ PRES.set('create'); }catch(e){}
   if(!cusOwned()){ toast('🔒 Create a Beast is locked — unlock it in SHOP → CREATE A BEAST'); sceneStore(); return; }
   const S=clearScene(); const bgS=new Spr(90,642,491); bgS.el.style.filter='brightness(.28) saturate(1.2) blur(2px)'; GLR.attach(stage); div('vignette'); storeCss();
   const T=text('CREATE A BEAST',0,14,1280,70,50,'#ffd040',stage,'bigname'); T.style.textShadow='0 0 22px #ff8a00,3px 3px 0 #000'; T.style.letterSpacing='4px';
@@ -2128,7 +2188,7 @@ function sceneCreate(startSlot){
     pup.blend(withRest(ps),sp); pup.draw(330,600,.5*(1+.05*pop),face,{bright:1,glow:[...hex2rgb(c.skin),.35]}); };
   setPreview(); render();
 }
-function sceneStore(){
+function sceneStore(){ try{ PRES.set('shop'); }catch(e){}
   const S=clearScene(); const bgS=new Spr(90,642,491); bgS.el.style.filter='brightness(.3) saturate(1.2) blur(2px)'; GLR.attach(stage); div('vignette');
   storeCss();
   const T=text('BEAST STORE',0,14,1280,70,54,'#ffd040',stage,'bigname'); T.style.textShadow='0 0 22px #ff8a00,3px 3px 0 #000'; T.style.letterSpacing='4px';
@@ -2431,7 +2491,7 @@ const rankNeed=r=>r>=19?400:80+r*12;
 const RANK_KEY='bk_ranks_v2';                                   // every beast has its own offline AND online rank
 function rankStore(){ let S; try{ S=JSON.parse(localStorage.getItem(RANK_KEY)); }catch(e){} S=S&&typeof S==='object'?S:{}; S.ghost=S.ghost||{}; S.online=S.online||{}; return S; }
 function loadRank(kind,c){ const v=rankStore()[kind][c|0]; return v&&typeof v.r==='number'?{...v}:{r:0,p:0,w:0,l:0,streak:0}; }
-function saveRank(kind,c,v){ v.t=Date.now(); const S=rankStore(); S[kind][c|0]=v; try{ localStorage.setItem(RANK_KEY,JSON.stringify(S)); }catch(e){} if(kind==='online') CLOUD.pushRank(); }
+function saveRank(kind,c,v){ v.t=Date.now(); const S=rankStore(); S[kind][c|0]=v; try{ localStorage.setItem(RANK_KEY,JSON.stringify(S)); }catch(e){} if(kind==='online'){ CLOUD.pushRank(); try{ PRES.pushLB(); PRES.beat(); }catch(e){} } }
 function bestRank(kind){ const all=rankStore()[kind]; let b={c:-1,r:0,p:0,w:0,l:0}; for(const c in all){ const v=all[c]; if(v&&(v.r>b.r||(v.r===b.r&&v.p>b.p)||b.c<0)) b={...v,c:+c}; } return b; }
 // ---- boss lock: beat Beast Tower with all 11 beasts
 function towerClears(){ try{ const a=JSON.parse(localStorage.getItem('bk_tower_clears')); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
@@ -2494,7 +2554,7 @@ const CLOUD={ use(n){ try{ return window.claude&&claude.use?claude.use(n):Promis
     for(const c in ch){ const k=c|0, v=ch[c]; if(OKB(k)!==k||!v||typeof v.r!=='number') continue; const L=S.online[k]; if(!L||(v.t||0)>(L.t||0)){ S.online[k]={r:clamp(v.r|0,0,19),p:+v.p||0,w:v.w|0,l:v.l|0,streak:0,t:v.t||0}; changed=true; } }
     if(changed) try{ localStorage.setItem(RANK_KEY,JSON.stringify(S)); }catch(e){} }catch(e){} } };
 
-function sceneBeastHub(){
+function sceneBeastHub(){ try{ PRES.set('menu'); }catch(e){}
   const S=clearScene(); playMusic('jungleselect',.45);
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.4) hue-rotate(-30deg) saturate(1.6)';
   const fx=new FX(stage); fx.embers(50,{x:0,y:100,w:1280,h:620},'255,60,40'); div('vignette');
@@ -2509,7 +2569,7 @@ function sceneBeastHub(){
     rankBadge(v.r,c,v.c<0?'No ranked fights yet':`Best: ${NAMES[v.c]} · ${v.w} W / ${v.l} L`); const bar=div('rbar',c), f=document.createElement('i'); bar.appendChild(f); f.style.width=(v.p/rankNeed(v.r)*100)+'%'; return c; };
   let cOff=card('ghost','BEST OFFLINE RANK (GHOST)'), cOn=card('online','BEST ONLINE RANK');
   CLOUD.pullRank().then(()=>{ if(scene!==S) return; const n=card('online','BEST ONLINE RANK'); cards.replaceChild(n,cOn); cOn=n; });
-  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Claude players: friends · chat · voice (published page only)','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['LEADERBOARD','Top online ranks (published page only)','lb'],['BACK','','back']];
+  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Claude players: friends · chat · voice (published page only)','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['LEADERBOARD','Top online ranks · updates live','lb'],['BACK','','back']];
   let sel=0; const els=items.map(([t,d,k],i)=>{ const e=div('ritem',box); e.textContent=t; const it=document.createElement('i'); it.textContent=d; e.appendChild(it); e.onclick=()=>{ sel=i; show(); go(); }; e.onmouseenter=()=>{ sel=i; show(); }; return e; });
   const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel));
   let busy=false; const go=()=>{ if(busy) return; const k=items[sel][2]; sfx('tigerlogo',.7); busy=true;
@@ -2524,6 +2584,16 @@ async function sceneLeaderboard(){
   const msg=div('',box); msg.style.cssText='text-align:center;opacity:.8;padding:20px'; msg.textContent='Loading…';
   S.onKey=(k,nav)=>{ if(nav==='back'||nav==='ok') wipe(()=>sceneBeastHub()); }; stage.onclick=()=>S.onKey('', 'back');
   const tm=later(10000,()=>{ msg.textContent='The leaderboard can’t be reached right now.'; });
+  clearTimeout(tm); PRES.start(); h.textContent='ONLINE LEADERBOARD · LIVE';
+  const live=()=>{ if(scene!==S) return; const rows=PRES.board().slice(0,16); box.querySelectorAll('.lbrow').forEach(e=>e.remove());
+    if(!PRES.B){ msg.style.display=''; msg.textContent=PRES.conn?'Connecting…':'The leaderboard can’t be reached right now (offline?). Esc — back'; return; }
+    if(!rows.length){ msg.style.display=''; msg.textContent='No online ranks yet — win a RANKED ONLINE match to be the first! Esc — back'; return; } msg.style.display='none';
+    const on=new Set(PRES.online().map(x=>x.id));
+    rows.forEach((v,i)=>{ const me=v.id===PRES.pid, row=div('lbrow'+(me?' me':''),box); const n=div('n',row); n.textContent='#'+(i+1);
+      const nm=div('nm',row); nm.textContent=(on.has(v.id)?'🟢 ':'')+(v.n||'Beast player')+(me?'  (you)':'');
+      rankBadge(v.r,row,`${NAMES[v.c]} · ${v.w|0} W / ${v.l|0} L`); }); };
+  live(); const lv=every(2000,()=>{ if(scene!==S){ clearInterval(lv); return; } live(); });
+  return;
   const db=await CLOUD.use('db'); if(scene!==S) return;
   if(!db){ clearTimeout(tm); msg.textContent='The leaderboard works on the published game page (signed in). Esc — back'; return; }
   try{ const snap=await db.collection('ranks').orderBy('r','desc').limit(200).get(); clearTimeout(tm); if(scene!==S) return;
@@ -2536,6 +2606,56 @@ async function sceneLeaderboard(){
   }catch(e){ clearTimeout(tm); msg.textContent='The leaderboard can’t be reached right now. Esc — back'; }
 }
 
+// ---------------------------------------------------------------- WHO'S ONLINE + LIVE LEADERBOARD
+// every game posts a small "I'm here" note (kept by the server, wiped automatically when the game closes) and its best online rank
+const PST={menu:['In the menus','menu'],shop:['In the shop','menu'],create:['Creating a beast','menu'],lobby:['In the online lobby','lobby'],room:['In a room (waiting)','lobby'],
+  rankq:['Searching for ranked','ranked'],ranked:['Playing RANKED online','ranked'],friendly:['Playing a room match','fight'],ghost:['Ghost Mode','fight'],arcade:['Arcade','fight'],
+  versus:['Versus','fight'],cpuvs:['Watching CPU VS CPU','fight'],tag:['Tag Team','fight'],tagvs:['Tag Team VS','fight'],practice:['Practice','menu'],replay:['Watching a replay','menu']};
+const PRES={ B:null, conn:null, pid:null, st:'menu', c:0, peers:{}, lb:{}, failT:0,
+  id(){ if(this.pid) return this.pid; let p=null; try{ p=localStorage.getItem('bk_pid'); }catch(e){} if(!p||!/^p[a-z0-9]{6,14}$/.test(p)){ p='p'+Math.random().toString(36).slice(2,12); try{ localStorage.setItem('bk_pid',p); }catch(e){} } return this.pid=p; },
+  start(){ if(this.conn) return this.conn; if(Date.now()-this.failT<60000) return Promise.resolve(null);
+    this.conn=P2P.bus(null,'pres/'+this.id(),null).then(B=>{ this.B=B; B.onTopic=(rel,txt)=>this.onTopic(rel,txt); B.sub('pres/+'); B.sub('lb/+');
+        this.beat(); this.pushLB(); this.iv=setInterval(()=>{ if(!B.live()){ clearInterval(this.iv); this.B=null; this.conn=null; this.failT=0; this.start(); return; } this.beat(); },20000); return B; })
+      .catch(()=>{ this.conn=null; this.failT=Date.now(); return null; });
+    addEventListener('pagehide',()=>{ try{ this.B&&this.B.pub('pres/'+this.id(),'',true); }catch(e){} });
+    return this.conn; },
+  clean(v){ if(!v||typeof v!=='object') return null; const n=String(v.n||'').replace(/[<>]/g,'').slice(0,16)||'Beast player';
+    return {n,st:PST[v.st]?v.st:'menu',c:OKB(v.c),r:clamp(v.r|0,0,19),p:clamp(+v.p||0,0,1e6),w:clamp(v.w|0,0,1e6),l:clamp(v.l|0,0,1e6),t:+v.t||0,v:String(v.v||'').slice(0,10)}; },
+  onTopic(rel,txt){ const pre=rel.startsWith('pres/')?'pres/':rel.startsWith('lb/')?'lb/':null; if(!pre) return; const id=rel.slice(pre.length); if(!/^p[a-z0-9]{6,14}$/.test(id)) return;
+    const M=pre==='pres/'?this.peers:this.lb; if(!txt){ delete M[id]; return; } let v=null; try{ v=this.clean(JSON.parse(txt)); }catch(e){} if(!v) return; v.seen=Date.now(); M[id]=v; },
+  set(st,c){ const ch=st!==this.st||(c!==undefined&&c!==this.c); this.st=st; if(c!==undefined) this.c=c; this.start(); if(ch) this.beat(); },
+  beat(){ if(!this.B) return; const b=bestRank('online'); this.B.pub('pres/'+this.id(),JSON.stringify({n:PROFILE.name||'',st:this.st,c:this.c|0,r:b.r|0,t:Date.now(),v:GAME_VERSION}),true); },
+  pushLB(){ if(!this.B) return; const b=bestRank('online'); if(!(b.c>=0)||!((b.w|0)+(b.l|0))) return;
+    this.B.pub('lb/'+this.id(),JSON.stringify({n:PROFILE.name||'',r:b.r|0,p:b.p||0,w:b.w|0,l:b.l|0,c:b.c|0,t:Date.now()}),true); },
+  online(){ const now=Date.now(), L=Object.entries(this.peers).filter(([id,v])=>now-v.seen<48000&&now-v.t<600000).map(([id,v])=>({id,...v}));
+    if(this.B){ const b=bestRank('online'), i=L.findIndex(x=>x.id===this.pid), me={id:this.pid,n:PROFILE.name||'',st:this.st,c:this.c|0,r:b.r|0,t:now}; if(i>=0) L[i]=me; else L.push(me); }
+    return L.sort((a,b)=>(a.id===this.pid?-1:b.id===this.pid?1:0)||(b.r-a.r)); },
+  board(){ const L=Object.entries(this.lb).map(([id,v])=>({id,...v})); const b=bestRank('online');
+    if(b.c>=0&&((b.w|0)+(b.l|0))&&!L.some(x=>x.id===this.id())) L.push({id:this.pid,n:PROFILE.name||'',r:b.r|0,p:b.p||0,w:b.w|0,l:b.l|0,c:b.c|0});
+    return L.sort((a,b)=>(b.r-a.r)||((b.p||0)-(a.p||0))||((b.w||0)-(a.w||0))); } };
+function openWho(){ if(document.querySelector('.whobox')) return; PRES.start();
+  const box=div('opts'); box.classList.add('big','whobox'); Object.assign(box.style,{left:'200px',top:'40px',width:'880px',height:'640px',boxSizing:'border-box',display:'flex',flexDirection:'column',zIndex:60});
+  const h=document.createElement('h2'); h.textContent="🟢 WHO'S ONLINE"; box.appendChild(h);
+  const sum=div('',box); sum.style.cssText='display:flex;gap:10px;justify-content:center;margin:0 0 12px';
+  const list=div('',box); list.style.cssText='flex:1;overflow:hidden;display:flex;flex-direction:column;gap:6px';
+  const hint=div('shint',box); hint.style.cssText='margin-top:8px;text-align:center;font:bold 13px Arial;color:#9a8c70'; hint.textContent=(isTouch?'Tap outside to close':'Esc or B close')+'  ·  updates live';
+  const chip=(lab,n,col)=>{ const c=div('',sum); c.style.cssText=`padding:8px 14px;border-radius:10px;background:rgba(0,0,0,.5);border:2px solid ${col};font:900 14px Arial;color:#fff;white-space:nowrap`; c.innerHTML=`<span style="color:${col};font-size:18px">${n}</span>  ${lab}`; };
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function draw(){ const L=PRES.online(); sum.innerHTML=''; list.innerHTML='';
+    if(!PRES.B){ const e=div('ohint',list); e.style.cssText='margin:auto;text-align:center;font:bold 17px Arial;color:#cbb994'; e.textContent=PRES.conn?'Connecting to the online servers…':'Can’t reach the online servers right now (offline, or blocked here).'; return; }
+    const g=k=>L.filter(x=>PST[x.st][1]===k).length;
+    chip('ONLINE',L.length,'#6ee07a'); chip('RANKED',g('ranked'),'#ff5a3a'); chip('LOBBY / ROOMS',g('lobby'),'#4aa8ff'); chip('FIGHTING',g('fight'),'#ffd040'); chip('MENUS',g('menu'),'#bbb');
+    L.slice(0,9).forEach(x=>{ const me=x.id===PRES.pid, r=div('',list);
+      r.style.cssText=`display:flex;align-items:center;gap:12px;height:50px;padding:0 14px;border-radius:10px;background:${me?'rgba(255,170,40,.16)':'rgba(255,255,255,.045)'};border:2px solid ${me?'#ffb000':'rgba(255,255,255,.06)'}`;
+      const im=document.createElement('img'); im.src=IMG(SEL_HEAD[x.c]); im.style.cssText=`width:38px;height:38px;border-radius:50%;border:2px solid ${COLOR[x.c]}`; r.appendChild(im);
+      const nm=div('',r); nm.style.cssText='flex:1;min-width:0'; nm.innerHTML=`<div style="font:900 16px Arial;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.n||'Beast player')}${me?' <span style="color:#ffd040">(you)</span>':''}</div><div style="font:bold 12px Arial;color:#bfae88">${NAMES[x.c]} · ${RANKS[x.r][0]}</div>`;
+      const stt=div('',r); const col={ranked:'#ff5a3a',lobby:'#4aa8ff',fight:'#ffd040',menu:'#aaa'}[PST[x.st][1]]; stt.style.cssText=`font:bold 14px Arial;color:${col};white-space:nowrap`; stt.textContent='● '+PST[x.st][0]; });
+    if(L.length>9){ const m=div('ohint',list); m.style.cssText='text-align:center;font:bold 13px Arial;color:#9a8c70'; m.textContent='+ '+(L.length-9)+' more players'; } }
+  draw(); const iv=setInterval(()=>{ if(!box.isConnected) clearInterval(iv); else draw(); },1000);
+  const prevKey=scene&&scene.onKey, close=()=>{ box.remove(); removeEventListener('keydown',kd,true); clearInterval(iv); };
+  const kd=e=>{ const k=e.key.toLowerCase(); if(k==='escape'||k==='y'||k==='o'||k==='backspace'){ e.stopImmediatePropagation(); e.preventDefault(); close(); } };
+  addEventListener('keydown',kd,true); box.onclick=e=>e.stopPropagation(); setTimeout(()=>stage.addEventListener('click',close,{once:true}),0);
+  const ws=scene; if(ws&&ws.onKey){ const ok=ws.onKey; ws.onKey=(k,nav)=>{ if(box.isConnected){ if(nav==='back'||k==='y') close(); return; } ws.onKey=ok; ok(k,nav); }; } }
 // live matchmaking: searching players share presence in the lobby; the two lowest peer labels pair up and get their own room
 const NET_VER=3;
 async function sceneMatch(p1){
@@ -2695,7 +2815,7 @@ function p2pCss(){ if(document.getElementById('bkP2PCss')) return; const st=docu
   .p2p .small{font:bold 13px Arial,sans-serif;color:#c8bba0;margin-top:8px;white-space:pre-line}
   .p2p .mini{display:inline-block;margin:6px;padding:7px 16px;border-radius:9px;border:1px solid #ffd040;color:#ffd76a;font:900 13px Arial,sans-serif;cursor:pointer;letter-spacing:1px}
   .p2p .mini:hover{background:#ffd040;color:#2a1600}`; document.head.appendChild(st); }
-function sceneP2P(p1,msg){
+function sceneP2P(p1,msg){ try{ PRES.set('room',OKB(p1)); }catch(e){}
   p1=OKB(p1); const S=clearScene(); playMusic('jungleselect',.45); p2pCss();
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.4) hue-rotate(160deg) saturate(1.3)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'255,170,60'); div('vignette');
   GLR.attach(stage); const pup=new Puppet(p1); pup.costume=myOnlineCos(p1); let t=0;
@@ -2794,7 +2914,7 @@ const RANKQ={on:false,found:false,status:'',count:0,
     p2pHello(R,isHost,c,false,m=>{ bn.remove(); toast(m); this.start(c); },(on,oc,or,cu)=>{ sm.textContent='vs '+on+' · '+(cu?cu.name+' (custom)':NAMES[oc])+' · '+RANKS[or][0]; }); },
   stopQueue(){ clearInterval(this.iv1); clearInterval(this.iv2); if(this.B){ const B=this.B; B.pub('rank/q/'+this.me,'',true); setTimeout(()=>B.close(),300); } this.B=null; },
   stop(){ this.tok=Math.random(); this.on=false; this.stopQueue(); try{ this.cur&&this.cur.cancel(); }catch(e){} this.cur=null; } };
-function sceneRankQ(p1){
+function sceneRankQ(p1){ try{ PRES.set('rankq',OKB(p1)); }catch(e){}
   p1=OKB(p1); const S=clearScene(); playMusic('jungleselect',.45); p2pCss();
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.4) hue-rotate(-30deg) saturate(1.6)'; const fx=new FX(stage); fx.embers(50,{x:0,y:100,w:1280,h:620},'255,60,40'); div('vignette');
   GLR.attach(stage); const pup=new Puppet(p1); pup.costume=myOnlineCos(p1); let t=0;
@@ -2950,7 +3070,7 @@ const VOICE={on:false,mode:null,muted:false,room:null,ctx:null,stream:null,proc:
   paint(){ this.chips=this.chips.filter(x=>x.isConnected); for(const c of this.chips){ c.classList.toggle('off',!this.on); c.classList.toggle('talk',!!this.talking||this.listening);
     c.textContent=!this.on?'🎤 Voice off · V':this.mode==='mic'?(this.muted?'🔇 Muted · V':'🎤 Voice on'+(this.talking?' · talking':'')):this.mode==='dict'?(this.listening?'🎙 Listening… V to send':'🎙 V: voice message'):'🎤 Starting…'; } } };
 
-async function sceneLobby(p1){ p1=OKB(p1);
+async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){}
   const S=clearScene(); playMusic('jungleselect',.35);
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.32) saturate(1.3)'; const fx=new FX(stage); fx.embers(30,{x:0,y:100,w:1280,h:620},'255,90,60'); div('vignette');
   const t=text('ONLINE LOBBY',0,26,1280,60,52,'#ff3a2a'); t.style.textShadow='4px 4px 0 #000,0 0 20px #f00';
@@ -3689,8 +3809,8 @@ function sceneFight(o){
       if(cheatBoss){ cheatBoss=false; o.bossPass=true; }                                          // cheat used up by this match
       else { sceneSelect(o.mode); toast('🔒 Enter the cheat code again to play the boss'); return; } } }
   const S=clearScene();
-  const movesM=o.mode==='moves', practice=o.mode==='practice'||o.mode==='tagprac'||movesM, cpuvsM=o.mode==='cpuvs', versus=o.mode==='versus'||o.mode==='tagvs'||cpuvsM, online=o.mode==='online', ghostM=o.mode==='ghost', tagM=!!(o.team1&&o.team2);
-  const D=DIFFS[SET.diff], NEED=(online||ghostM)?2:Math.ceil(ROUNDS[SET.rounds]/2);
+  const movesM=o.mode==='moves', practice=o.mode==='practice'||o.mode==='tagprac'||movesM, replayM=o.mode==='replay', cpuvsM=o.mode==='cpuvs', versus=o.mode==='versus'||o.mode==='tagvs'||cpuvsM, online=o.mode==='online', ghostM=o.mode==='ghost', tagM=!!(o.team1&&o.team2);
+  const D=DIFFS[SET.diff], NEED=replayM&&o.rec.need?o.rec.need:(online||ghostM)?2:Math.ceil(ROUNDS[SET.rounds]/2);
   PAD.p2ok=versus&&!cpuvsM;
   const NT=o.net||{}, host=!!NT.host, ls=online?NT.side:0, isCPU=i=>cpuvsM||(i===1&&versus===false&&!online&&!movesM);
   const AG=ghostM?o.ghost.ai:{agg:D.agg,zone:.12,jump:.004,block:D.block};
@@ -3821,7 +3941,7 @@ function sceneFight(o){
 
   // round control
   let round=1,time=60,frame=0,phase='intro',paused=false,pauseEl=null,hitstop=0,slowmo=0,shake=0,cam={x:640,y:430,z:1.3},camWallZ=99,cine=null,introDone=false;
-  function announce(txt,size=120,ms=1200,top=250){ const a=div('announce ann-in',stage); a.textContent=txt; a.style.fontSize=size+'px'; a.style.top=top+'px';
+  function announce(txt,size=120,ms=1200,top=250){ if(MR&&!RP&&MR.F.length<MR_MAX) MR.E.push([MR.F.length,'n',txt,size,ms]); const a=div('announce ann-in',stage); a.textContent=txt; a.style.fontSize=size+'px'; a.style.top=top+'px';
     if(ms) setTimeout(()=>{ a.classList.add('ann-out'); setTimeout(()=>a.remove(),320); },ms); return a; }
   // ======== STAGE WEAPONS: things drop onto the stage — walk over one to pick it up, J to use it
   const ITEM_KINDS=[{k:'club',melee:true,uses:3,n:'BONE CLUB',s:1.3,hh:12},{k:'rock',dmg:10,n:'ROCK',s:1.4,hh:22},{k:'barrel',dmg:13,n:'BARREL',s:1.4,hh:26},{k:'spear',dmg:12,n:'SPEAR',s:1.3,hh:6},{k:'hammer',melee:true,uses:2,n:'HAMMER',s:1.3,hh:18,dmgM:1.3},
@@ -3938,7 +4058,7 @@ function sceneFight(o){
   }
   function matchOver(w){ phase='over'; startCine([{who:w,kind:'outro'}],()=>results(w)); }
   function results(w){
-    phase='over';
+    phase='over'; saveMatch(w);
     if(ghostM||online){ rankedResults(w); return; }
     const youWin=w===0, tower=o.mode==='arcade', last=tower&&o.floor===o.ladder.length-1;
     if(tower){ const earn=youWin?(last?500:80+o.floor*20):25; addCoins(earn); later(1600,()=>toast('+'+earn+' Beast Coins  (total '+COINS+')')); }
@@ -3993,7 +4113,7 @@ function sceneFight(o){
   function netQuit(){ if(netGone) return; netGone=true; NHOLD.forEach(k=>held.delete(k)); phase='over'; rankedResults(1-ls,true); }
   // ---------- RANKED RESULTS (Ghost Mode & Online)
   function rankedResults(w,forfeit){ if(ghostM){ const earn=w===0?120:30; addCoins(earn); later(1600,()=>toast('+'+earn+' Beast Coins  (total '+COINS+')')); }
-    phase='over'; const kind=ghostM?'ghost':'online', youWin=w===ls, myC=P[ls].idx, v=loadRank(kind,myC);
+    phase='over'; saveMatch(w); const kind=ghostM?'ghost':'online', youWin=w===ls, myC=P[ls].idx, v=loadRank(kind,myC);
     if(online){ LOBBY.matchOver(); }
     if(online&&NT.p2p&&NT.friendly){ netGone=true; NHOLD.forEach(k=>held.delete(k)); announce(forfeit?'YOU QUIT':youWin?'YOU WIN!':'YOU LOSE',130,0,150); const RM=NT.room, myC2=NT.myC??myC;
       if(forfeit){ RM.leave(); } let want=false, gone=false;
@@ -4068,13 +4188,13 @@ function sceneFight(o){
       if(want) doTag(i); } }
   // ---------- K.O. REPLAY: the last few seconds are recorded every frame and played back in slow motion after a knockout
   const REC=[], RHIT=[]; let RP=null, recF=-1, koRec=-1;
-  function recSnap(){ if(RP||frame===recF||movesM) return; recF=frame;
+  function recSnap(){ if(RP||replayM||frame===recF||movesM) return; recF=frame;
     const A=[]; const add=(f,alpha)=>{ if(!f||!f.pup||!f.pup.pose) return; A.push({p:f.pup,x:f.x+(f.drawDX||0),y:GROUND+f.y,face:f.face,pose:{...f.pup.pose},fl:f.flash>0?.8:0,a:alpha}); };
     P.forEach(f=>add(f,(f.state==='attack'&&f.mv&&f.mv.nightmare&&f.t>=f.mv.start&&f.t<f.mv.start+f.mv.active-1)?0:f.vanish>0?.3:1)); if(TTF&&TTF.m&&TTF.alpha>0) add(TTF.m,TTF.alpha);
     if(tagM) for(let i=0;i<2;i++){ const bn=benchOf(i); if(bn.leaveT>0) add(bn,Math.min(1,bn.leaveT/16)); }
     const PJ=projs.map(p=>({x:p.x,y:p.y,face:p.face,pr:p.m.proj,H:p.H||0,el:!!p.elecBall,fi:!!p.fire,la:!!p.laser,c:p.m.proj.color}));
-    REC.push({f:frame,cam:{x:cam.x,y:cam.y,z:cam.z},A,PJ}); if(REC.length>420) REC.shift(); }
-  const recHit=(a,b)=>{ if(RP||movesM) return; RHIT.push({f:frame,x:b.x,y:GROUND+b.y-b.pup.bh*SCALE*.5,col:COLOR[a.idx]}); if(RHIT.length>80) RHIT.shift(); };
+    mrSnap(A,PJ); REC.push({f:frame,cam:{x:cam.x,y:cam.y,z:cam.z},A,PJ}); if(REC.length>420) REC.shift(); }
+  const recHit=(a,b)=>{ if(RP||movesM) return; if(MR&&MR.F.length<MR_MAX) MR.E.push([MR.F.length,'h',q1(b.x),q1(GROUND+b.y-b.pup.bh*SCALE*.5),COLOR[a.idx]]); RHIT.push({f:frame,x:b.x,y:GROUND+b.y-b.pup.bh*SCALE*.5,col:COLOR[a.idx]}); if(RHIT.length>80) RHIT.shift(); };
   function startReplay(done){ const ki=koRec>=0?REC.findIndex(r=>r.f>=koRec):REC.length-1; if(ki<30){ done(); return; }
     const a=Math.max(0,ki-200), b=Math.min(REC.length-1,ki+45); RP={pos:a,a,b,ki,done,next:RHIT.findIndex(h=>h.f>=REC[a].f)};
     const L=div('',stage); Object.assign(L.style,{position:'absolute',inset:'0',pointerEvents:'auto',zIndex:70}); RP.L=L; L.onclick=()=>{ if(!online) endReplay(); };
@@ -4103,6 +4223,77 @@ function sceneFight(o){
       else if(q.la) fx.add({t:'beam',x:q.x,y:q.y,len:170,face:q.face,max:1.01});
       else { fx.add({t:'glow',x:q.x,y:q.y,r:q.el||q.fi?80:60,max:2,col:q.fi?'rgba(255,120,0,.85)':q.el?'rgba(90,200,255,.9)':(q.c||'#ffd000')}); fx.add({t:'glow',x:q.x,y:q.y,r:26,max:2,col:'rgba(255,255,255,.95)'}); } });
     fx.step(); fx.draw(GLR.cam); backFx.draw(GLR.cam); }
+  // ---------- FULL MATCH RECORDING: every 2nd frame of the whole match, saved to REPLAYS when the match ends
+  try{ PRES.set(replayM?'replay':online?(NT.friendly?'friendly':'ranked'):o.rankq?'rankq':practice?'practice':PST[o.mode]?o.mode:'arcade',P[online?ls:0].idx); }catch(e){}
+  const FALL=TEAM?[TEAM[0][0],TEAM[0][1],TEAM[1][0],TEAM[1][1]]:[P[0],P[1]], MR_MAX=30*60*10;      // up to 10 minutes
+  const MR=(!replayM&&!practice&&!movesM)?{F:[],E:[],lastF:-9,t0:Date.now()}:null;
+  const q3=v=>Math.round(v*1000)/1000, q1=v=>Math.round(v*10)/10;
+  const packPose=p=>{ const r={}; for(const k in p){ if(k[0]==='_') continue; const v=p[k]; if(typeof v==='number'){ if(v) r[k]=q3(v); } else if(v===true) r[k]=1; } return r; };
+  const pjType=q=>{ const pr=q.pr||{}; return pr.waterWave?(pr.elec?'W':'w'):pr.feather?'f':pr.banana?'b':pr.darkBall?'d':q.la?'l':q.fi?'x':q.el?'e':'o'; };
+  const preOf=i=>(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''));
+  if(MR) window._recHook=(...a)=>{ if(scene!==S){ if(window._recHook===hk) window._recHook=null; return; } if(!RP&&MR.F.length<MR_MAX) MR.E.push([MR.F.length,...a]); }; const hk=window._recHook;
+  function mrSnap(A,PJ){ if(!MR||RP||frame-MR.lastF<2||MR.F.length>=MR_MAX) return; MR.lastF=frame;
+    MR.F.push({c:[q1(cam.x),q1(cam.y),q3(cam.z)],a:A.map(z=>[FALL.findIndex(f=>f.pup===z.p),q1(z.x),q1(z.y),z.face,z.fl?1:0,q3(z.a),packPose(z.pose)]).filter(z=>z[0]>=0),
+      j:PJ.map(q=>[q1(q.x),q1(q.y),q.face,pjType(q),q.H|0,typeof q.c==='string'?q.c:'']),
+      h:[FALL.map(f=>[q1(f.hp),q1(f.red||0),f.meter|0]),Math.max(0,time),round,P[0].wins,P[1].wins,FALL.indexOf(P[0]),FALL.indexOf(P[1])]}); }
+  function saveMatch(w){ if(!MR||MR.saved||MR.F.length<60) return; MR.saved=true; window._recHook=null;
+    const nm=i=>dispName(P[i].idx,P[i].pup.costume), tm=i=>TEAM?NAMES[TEAM[i][0].idx]+' & '+NAMES[TEAM[i][1].idx]:nm(i);
+    const ML={arcade:'ARCADE',versus:'VERSUS',cpuvs:'CPU VS CPU',tag:'TAG TEAM',tagvs:'TAG TEAM VS',ghost:'GHOST MODE',online:online&&NT.friendly?'ONLINE ROOM':'ONLINE RANKED'};
+    const rec={v:1,o:{p1:o.p1,p2:o.p2,team1:o.team1||null,team2:o.team2||null,stage:home},need:NEED,cos:FALL.map(f=>f.pup.costume),cus:FALL.map(f=>cusSpec(f.idx,f.pup.costume)||null),pre:[preOf(0),preOf(1)],w,F:MR.F,E:MR.E};
+    const meta={id:'m'+Date.now()+Math.random().toString(36).slice(2,6),date:Date.now(),title:preOf(0)+tm(0)+'  vs  '+preOf(1)+tm(1),mode:(ML[o.mode]||o.mode.toUpperCase())+(TEAM&&!/TAG/.test(ML[o.mode]||'')?' · TAG':''),
+      win:w>=0?nm(w):'DRAW',len:Math.round(MR.F.length/30),h0:FALL[0].idx,h1:FALL[TEAM?2:1].idx,star:false};
+    RDB.save(meta,rec).then(()=>later(2200,()=>toast('🎬 Match saved — watch it in PRACTICE → REPLAYS'))).catch(()=>{}); }
+  // ---------- REPLAY PLAYER (mode 'replay'): plays a saved match back on the real stage, with its sounds
+  let RPL=null;
+  function startPlay(){ const R=o.rec; let usedRemote=false;
+    FALL.forEach((f,k)=>{ let c=R.cos[k]|0; const sp=R.cus&&R.cus[k]; if(sp){ if(!usedRemote){ REMOTE_CUS=sp; c=900; usedRemote=true; } else c=0; } f.pup.costume=c; applyCus(f); });
+    for(let i=0;i<2;i++) nmEls[i].textContent=R.pre[i]+dispName(P[i].idx,P[i].pup.costume);
+    phase='replay'; help.textContent=''; shadows.forEach(z=>z.style.display='none');
+    const L=div('',stage); Object.assign(L.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:70});
+    L.innerHTML=`<div style="position:absolute;left:34px;top:150px;font:italic 900 30px 'Arial Black',Impact,sans-serif;color:#fff;text-shadow:3px 3px 0 #000;letter-spacing:3px"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#ff2020;margin-right:10px;box-shadow:0 0 12px #f00;animation:rpBlink 1s steps(2) infinite"></span>REPLAY</div>
+      <div class="rpBar" style="position:absolute;left:450px;right:450px;bottom:40px;height:8px;border-radius:4px;background:rgba(255,255,255,.18);pointer-events:auto;cursor:pointer"><div class="rpFill" style="height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#ffd76a,#ff7a00)"></div></div>
+      <div class="rpHelp" style="position:absolute;left:34px;top:190px;font:bold 13px Arial,sans-serif;color:#ddd;text-shadow:1px 1px 0 #000;line-height:1.6">${isTouch?'':'J pause · ← / → skip 5s<br>↑ / ↓ speed · Esc exit'}</div>
+      <div class="rpInfo" style="position:absolute;left:450px;right:450px;bottom:12px;text-align:center;white-space:nowrap;font:bold 14px Arial,sans-serif;color:#ddd;text-shadow:1px 1px 0 #000"></div>`;
+    if(!document.getElementById('rpCss')){ const st=document.createElement('style'); st.id='rpCss'; st.textContent='@keyframes rpBlink{50%{opacity:0}}'; document.head.appendChild(st); }
+    RPL={pos:0,ei:0,speed:1,paused:false,L,fill:L.querySelector('.rpFill'),info:L.querySelector('.rpInfo'),end:false};
+    L.querySelector('.rpBar').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); seek((e.clientX-r.left)/r.width*(R.F.length-1)); };
+    try{ playMusic('m_'+home,.4); }catch(e){}
+    S.onKey=(k,nav)=>{ if(nav==='back'){ wipe(()=>sceneReplays()); return; }
+      if(nav==='ok'||k==='j'||k===' '){ if(RPL.end){ seek(0); RPL.end=false; RPL.paused=false; } else RPL.paused=!RPL.paused; }
+      else if(nav==='left') seek(RPL.pos-150); else if(nav==='right') seek(RPL.pos+150);
+      else if(nav==='up') RPL.speed=Math.min(4,RPL.speed*2); else if(nav==='down') RPL.speed=Math.max(.25,RPL.speed/2); }; }
+  function seek(p){ const R=o.rec; RPL.pos=clamp(p,0,R.F.length-1); RPL.ei=R.E.findIndex(e=>e[0]>=Math.floor(RPL.pos)); if(RPL.ei<0) RPL.ei=R.E.length; RPL.end=false; fx.p.length=0; }
+  function playRec(dt,sec){ const R=o.rec, N=R.F.length;
+    if(!RPL.paused&&!RPL.end){ RPL.pos+=dt*30*RPL.speed; if(RPL.pos>=N-1){ RPL.pos=N-1; RPL.end=true; } }
+    const i=Math.floor(RPL.pos), fr=R.F[i];
+    while(RPL.ei<R.E.length&&R.E[RPL.ei][0]<=i){ const e=R.E[RPL.ei++]; if(RPL.speed>2) continue;
+      if(e[1]==='s') sfx(e[2],e[3],(e[4]||1)*(RPL.speed<1?Math.max(.6,RPL.speed):1)); else if(e[1]==='n') announce(e[2],e[3],e[4]/RPL.speed); else if(e[1]==='f') flashScreen(e[2]);
+      else if(e[1]==='h'){ fx.add({t:'ring',x:e[2],y:e[3],r:20,vr:14,max:16,col:e[4],lw:10}); for(let q=0;q<8;q++){ const an=Math.random()*6.28; fx.add({t:'spark',x:e[2],y:e[3],vx:Math.cos(an)*10,vy:Math.sin(an)*10,max:16,col:e[4],w:4}); } } }
+    const [cx,cy,cz]=fr.c; world.style.transform=front.style.transform=`translate(640px,360px) scale(${cz}) translate(${-cx}px,${-cy}px)`;
+    GLR.cam=[cx,cy,cz,0]; if(st3d) STAGE.draw(sec,{x:cx,y:cy,z:cz},[0,0]); GLR.clear();
+    fr.a.forEach(([k,x,y,face,fl,al,pose])=>{ const f=FALL[k]; if(!f) return; const keep=f.pup.pose, full={};
+      for(const q in keep){ const v=keep[q]; full[q]=typeof v==='number'?0:typeof v==='boolean'?false:v; } for(const q in pose) full[q]=typeof keep[q]==='boolean'?!!pose[q]:pose[q];
+      f.pup.pose=full; f.pup.draw(x,y,SCALE,face,{flash:fl?.8:0,alpha:al,bright:1}); f.pup.pose=keep; });
+    fr.j.forEach(([x,y,face,t,H,c])=>{
+      if(t==='w'||t==='W'){ fx.add({t:'wave',x,h:H||160,w:(H||160)*.75,face,max:1.01,elec:t==='W'}); fx.add({t:'glow',x,y:GROUND-(H||160)*.5,r:(H||160)*.9,max:2,col:'rgba(40,150,255,.35)'}); }
+      else if(t==='f') fx.add({t:'feather',x,y,face,max:1.01});
+      else if(t==='b'){ if(T3D.ready) T3D.drawProp('mx_banana',{x,y,face,rot:i*.9*face,sp:i*.6,s:1.15,z:160}); }
+      else if(t==='d'){ fx.add({t:'glow',x,y,r:90,max:2,col:'rgba(255,120,10,.6)'}); fx.add({t:'disc',x,y,r:34,max:1.01,col:'#ff7a00',col2:'#ffd060'}); }
+      else if(t==='l') fx.add({t:'beam',x,y,len:170,face,max:1.01});
+      else { fx.add({t:'glow',x,y,r:t==='e'||t==='x'?80:60,max:2,col:t==='x'?'rgba(255,120,0,.85)':t==='e'?'rgba(90,200,255,.9)':(c||'#ffd000')}); fx.add({t:'glow',x,y,r:26,max:2,col:'rgba(255,255,255,.95)'}); } });
+    fx.step(); fx.draw(GLR.cam); backFx.draw(GLR.cam);
+    // HUD
+    const [HP,tm,rd,w0,w1,a0,a1]=fr.h;
+    [a0,a1].forEach((a,s)=>{ const f=FALL[a]; if(f&&P[s]!==f){ P[s]=f; if(tagM){ hudTag(s); nmEls[s].textContent=R.pre[s]+dispName(f.idx,f.pup.costume); } } });
+    P.forEach((f,s)=>{ const k=FALL.indexOf(f), v=HP[k]||[100,0,0]; f.hp=v[0]; f.red=v[1]; f.meter=v[2]; f.wins=s?w1:w0;
+      bars[s].hp.style.width=f.hp+'%'; chips[s].style.width=f.hp+'%'; bars[s].classList.toggle('low',f.hp<30); bars[s].rec.style.width=Math.min(100,f.hp+(f.red||0))+'%';
+      meters[s].fill.style.width=f.meter+'%'; meters[s].classList.toggle('full',f.meter>=100); flames[s].classList.toggle('on',f.meter>=100);
+      [...pips[s].children].forEach((pp,q)=>pp.classList.toggle('on',f.wins>q));
+      if(tagM){ const bn=benchOf(s), bv=HP[FALL.indexOf(bn)]||[100,0,0], pb=pbars[s]; pb.hp.style.width=bv[0]+'%'; pb.rec.style.width=Math.min(100,bv[0]+bv[1])+'%'; pb.nm.textContent=NAMES[bn.idx]; } });
+    timerEl.textContent=tm; timerEl.classList.remove('hurry');
+    RPL.fill.style.width=(RPL.pos/(N-1)*100)+'%';
+    const mm=x=>Math.floor(x/30/60)+':'+String(Math.floor(x/30%60)).padStart(2,'0');
+    RPL.info.textContent=(RPL.end?'REPLAY OVER · J again':(RPL.paused?'❚❚ PAUSED':'▶ '+RPL.speed+'x')+'   '+mm(RPL.pos)+' / '+mm(N-1)); }
   // ---------- TAG TEAM FINISHER: full beast bar + ↓ + L in Tag Team — the partner jumps in and both beasts finish the rival together
   let TTF=null, demoMate=null; const mateCache={};
   function ttfMate(i){ if(tagM){ const bn=benchOf(i); return bn.hp>0&&!(bn.leaveT>0)?bn:null; } return movesM&&i===0?demoMate:null; }
@@ -5400,6 +5591,7 @@ function sceneFight(o){
   }
   let acc=0;
   S.frame=(dt,sec)=>{
+    if(replayM){ if(RPL) playRec(dt,sec); return; }
     if(RP){ drawReplay(dt,sec); return; }
     if(!paused){ const scale=slowmo>0&&SET.slow!==1?.3:1; acc+=dt*1000*scale;
       while(acc>=1000/FPS){ acc-=1000/FPS; if(slowmo>0) slowmo--; if(hitstop>0) hitstop--; else step();
@@ -5407,7 +5599,7 @@ function sceneFight(o){
         if(st3d) STAGE.weather(fx,frame,cam); } }
     render(sec); recSnap(); fx.draw(GLR.cam); backFx.draw(GLR.cam);
   };
-  resetRound();
+  if(replayM) startPlay(); else resetRound();
 }
 
 addEventListener('error',e=>{ const d=document.createElement('div'); d.style.cssText='position:fixed;left:8px;bottom:8px;right:8px;color:#fff;background:#a00;font:13px monospace;padding:6px;z-index:99';
