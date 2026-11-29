@@ -47,6 +47,9 @@
   .mhead.off{filter:brightness(.6) saturate(.7)}
   .mhead.on{scale:1.14}
   @keyframes bob{50%{transform:translateY(-8px)}}
+  .mhead{will-change:transform}
+  .mhead.mroar{animation:mroar .6s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes mroar{0%{transform:scale(1)}18%{transform:scale(1.22) rotate(-4deg)}32%{transform:scale(1.18) rotate(4deg)}46%{transform:scale(1.2) rotate(-3deg)}60%{transform:scale(1.15) rotate(2deg)}100%{transform:scale(1)}}
   .mlabel{transition:scale .2s cubic-bezier(.3,1.6,.5,1),opacity .2s;opacity:.72;text-shadow:0 2px 0 #000,0 0 4px #000}
   .mlabel.on{opacity:1;scale:1.2}
   .claw{animation:clawPulse 1.4s ease-in-out infinite;transform-origin:35% 50%}
@@ -295,7 +298,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.18', GAME_NOTES='HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.19', GAME_NOTES='Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1832,6 +1835,20 @@ const MENU=[
 const MENU_HEADS=[[84,123,310,[70,72,55,55,55]],[94,316,303,[95,96,96,97,97]],[93,525,311,[42,74,76,50,50]],
                   [92,717,294,[106,107,108,109,109]],[85,935,301,[80,79,79,57,57]],[102,1147,301,[103,104,105,110,110]]];
 const MODE_OF={1:'arcade',2:'versus',3:'beasthub',4:'store',5:'practice'};
+// ---- sharp menu heads: draw the big select-screen art (3-4x more pixels) exactly where the small menu art was
+const MENU_BEAST=[0,1,2,3,4,8];                                  // tiger · wolf · bull · rabbit · eagle · devil tiger
+const ARTBOX={};
+function artBox(id){ if(ARTBOX[id]) return ARTBOX[id]; const im=imgs[id]; if(!im||!im.naturalWidth) return null;
+  try{ const w=im.naturalWidth, h=im.naturalHeight, k=Math.min(1,200/Math.max(w,h)), cw=Math.max(1,Math.round(w*k)), ch=Math.max(1,Math.round(h*k));
+    const c=document.createElement('canvas'); c.width=cw; c.height=ch; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0,cw,ch); const d=g.getImageData(0,0,cw,ch).data;
+    let x0=cw,y0=ch,x1=-1,y1=-1; for(let y=0;y<ch;y++) for(let x=0;x<cw;x++) if(d[(y*cw+x)*4+3]>40){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    if(x1<0) return null; return ARTBOX[id]={x0:x0/cw,y0:y0/ch,x1:(x1+1)/cw,y1:(y1+1)/ch,w,h}; }catch(e){ return null; } }
+function sharpHead(s,beast){ const lo=s.id, hi=SEL_HEAD[beast], go=()=>{ const A=artBox(lo), B=artBox(hi); if(!A||!B) return; const m=META[lo];
+    const artW=(A.x1-A.x0)*m[0], W=artW/(B.x1-B.x0), H=W*B.h/B.w, left=(s.x-m[2])+A.x0*m[0]-B.x0*W, top=(s.y-m[3])+A.y1*m[1]-B.y1*H;   // same width, same chin line
+    s.el.src=IMG(hi); Object.assign(s.el.style,{width:W+'px',height:H+'px',left:left+'px',top:top+'px',imageRendering:'auto'}); s.sharp=true;
+    s.set=function(){ return this; }; s.place=function(){ return this; };                          // keep the sharp art (no blurry low-res frames)
+    s.anim=function(){ restartAnim(this.el,'mroar'); setTimeout(()=>this.el.classList.remove('mroar'),700); return this; }; };      // the roar is a punch + shake now
+  if(imgs[hi]&&imgs[hi].complete&&imgs[hi].naturalWidth&&imgs[lo]&&imgs[lo].naturalWidth) go(); else setTimeout(go,300); }
 let menuCounter=1;
 const MENU_CHIPS=[['BEAST TOWER','BOSS FIGHT','EARN COINS'],['1 VS 1','ONLINE','TAG TEAM'],['GHOST RANKED','ONLINE','20 RANKS'],['COSTUMES','CREATE A BEAST','BEAST COINS'],['TRAINING','TAG PRACTICE','MOVE LIST'],['SOUND','DIFFICULTY','CONTROLLERS']];
 const MENU_NEWS='MONKEY has his full moveset — Banana Throw · Punch Mount · RKO · Swing Stance · CRAZY MONKEY   ★   6 new DLC home stages, each with its own music   ★   New controls: U I J K attack · O special · L tag   ★   Controllers: X Y B A attack · RT special · RB tag · LB block   ★   No more button mashing — spam and you get locked out!';
@@ -1884,7 +1901,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   const mm=new Spr(41,663,85); M(mm.el); mm.el.style.filter='drop-shadow(0 0 10px rgba(60,255,60,.5))';
   const labels=MENU.map(m=>M(text(m.label,m.x,m.y,m.w,m.h,29,m.color,stage,'mlabel')));
   const rays=M(div('mrays'));
-  const heads=MENU_HEADS.map(([id,x,y],i)=>{ const s=new Spr(id,x,y,stage,'mhead'); s.el.style.animationDelay=(-i*.43)+'s'; M(s.el); return s; });
+  const heads=MENU_HEADS.map(([id,x,y],i)=>{ const s=new Spr(id,x,y,stage,'mhead'); s.el.style.animationDelay=(-i*.43)+'s'; M(s.el); sharpHead(s,MENU_BEAST[i]); return s; });
   const claw=new Spr(69,78,312,stage,'claw'); M(claw.el);
   const pan=new Spr(47,401,79,stage,'panther'); M(pan.el);
   div('vignette');
