@@ -298,7 +298,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.20', GAME_NOTES='JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.21', GAME_NOTES='Welcome screen for new players: your name + your MAIN beast (change it in Settings → System → PROFILE) · JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1898,8 +1898,8 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   const FEATS=[0,1,2,3,4,5,6,7,8,9,10,...(typeof DLC_IDS!=='undefined'?DLC_IDS:[]).filter(i=>MOVESETS[i]&&!MOVESETS[i].empty)];
   const pickF=not=>{ let v; do v=FEATS[Math.floor(Math.random()*FEATS.length)]; while(not.includes(v)&&FEATS.length>2); return v; };
   const feat=[0,1].map(k=>{ const idx=k?pickF([]):0; const lab=M(div('mfeat')); lab.style.left=(k?1005:25)+'px'; return {pup:new Puppet(idx),idx,t:k*.8,roar:0,lab,k}; });
-  feat[0].idx=pickF([feat[1].idx]); feat[0].pup.setChar(feat[0].idx);
-  const featLab=f=>{ spots[f.k].style.background=`radial-gradient(ellipse 50% 42% at 50% 62%,${COLOR[f.idx]}88,${COLOR[f.idx]}22 55%,transparent 75%)`; f.lab.innerHTML='<small>'+(f.k?'RIVAL':'FEATURED BEAST')+'</small>'+NAMES[f.idx].toUpperCase(); f.lab.style.setProperty('--c',COLOR[f.idx]); }; feat.forEach(featLab);
+  { const mn=MAIN.get(); feat[0].idx=mn!==null?mn:pickF([feat[1].idx]); if(mn!==null&&feat[1].idx===mn) { feat[1].idx=pickF([mn]); feat[1].pup.setChar(feat[1].idx); } feat[0].mainB=mn!==null; feat[0].pup.setChar(feat[0].idx); feat[0].pup.costume=mn!==null?cosOf(mn):0; }
+  const featLab=f=>{ spots[f.k].style.background=`radial-gradient(ellipse 50% 42% at 50% 62%,${COLOR[f.idx]}88,${COLOR[f.idx]}22 55%,transparent 75%)`; f.lab.innerHTML='<small>'+(f.k?'RIVAL':f.mainB?'YOUR MAIN'+(PROFILE.name?' · '+PROFILE.name.replace(/[<>&]/g,'').toUpperCase():''):'FEATURED BEAST')+'</small>'+NAMES[f.idx].toUpperCase(); f.lab.style.setProperty('--c',COLOR[f.idx]); }; feat.forEach(featLab);
   let featT=0, featSide=0;
   const mm=new Spr(41,663,85); M(mm.el); mm.el.style.filter='drop-shadow(0 0 10px rgba(60,255,60,.5))';
   const labels=MENU.map(m=>M(text(m.label,m.x,m.y,m.w,m.h,29,m.color,stage,'mlabel')));
@@ -1953,6 +1953,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   const showUpd=j=>{ if(!GH.newer(j)||updBan||scene!==S) return; updBan=M(div('mhint')); Object.assign(updBan.style,{top:'8px',left:'24px',width:'auto',padding:'8px 16px',borderRadius:'12px',background:'linear-gradient(90deg,#d8202a,#ff7a00)',color:'#fff',font:"900 15px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20,boxShadow:'0 0 18px rgba(255,90,0,.6)'});
     updBan.textContent='⬆ UPDATE v'+j.version+' AVAILABLE — click or press U'; updBan.onclick=e=>{ e.stopPropagation(); openUpdate(j); }; toast('⬆ Update v'+j.version+' is out — press U'); };
   function enterMenu(){
+    if(!MAIN.done()){ phase='leaving'; wipe(()=>sceneWelcome(()=>sceneMenu(true))); return; }
     if(has3){ temple.el.style.transition='opacity .9s'; temple.el.style.opacity='0'; nextStage(); }
     phase='menu'; logo.stop(); logo.el.remove(); shine.remove(); press.remove(); titleBand.remove();
     showMenu(true); setCounter(menuCounter,false); controls=true;
@@ -1979,7 +1980,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     const TABS=[['GAMEPLAY',[['AI DIFFICULTY','diff'],['ROUNDS','rounds'],['CAMERA ZOOM','cam'],['SLOW MOTION','slow'],['REPLAYS','replay']]],
       ['VIDEO',[['GRAPHICS','gfx'],['FRAME RATE','fps'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['MOTION BLUR','mblur']]],
       ['AUDIO',[['MUSIC','music'],['SOUND FX','sfx']]],
-      ['SYSTEM',[['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['JOYSTICK SETUP','joy'],['GAME UPDATES','upd'],['DLC.RAP','rap']]]];
+      ['SYSTEM',[['PROFILE','prof'],['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['JOYSTICK SETUP','joy'],['GAME UPDATES','upd'],['DLC.RAP','rap']]]];
     const DESC={diff:'How tough the computer beasts fight.',rounds:'How many rounds win a match.',cam:'How close the camera is in fights.<small>Mid-fight: pause with P, then press C</small>',
       slow:'Slow motion on big hits and K.O.s.',replay:'Show the K.O. replay at the end of a match.',gfx:'Quality of the 3D stages. Lower it if the game runs slow.',
       fps:'Frame-rate limit. MAX = as fast as your monitor can go.',fs:'Fill the whole screen. (F11 works too.)',fx:'Sparks, dust and hit effects.',flash:'Bright screen flashes on big hits. Turn OFF if flashes bother you.',
@@ -2059,6 +2060,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
         r.onclick=ev=>{ ev.stopPropagation(); if(sel!==i){ sel=i; show(); sfx('tigerclaw',.2,1.4); } };
         if(key==='music'||key==='sfx'){ const bar=div('obar',w); for(let j=0;j<10;j++){ const c=div('',bar); c.onclick=ev=>{ ev.stopPropagation(); sel=i; VOL[key]=(j+1)/10; saveVol(); show(); sfx('tigerclaw',.4); }; } const v=div('pct',w); return {r,bar,v,key}; }
         if(key==='pad'){ const c=div('obtn',w); c.textContent='SET UP BUTTONS'; c.onclick=ev=>{ ev.stopPropagation(); padSetup(); }; return {r,c,key}; }
+        if(key==='prof'){ const c=div('obtn',w); const mn=MAIN.get(); c.textContent=(PROFILE.name||'NO NAME')+' · '+(mn!==null?NAMES[mn].toUpperCase():'NO MAIN'); c.onclick=ev=>{ ev.stopPropagation(); close(); wipe(()=>sceneWelcome(()=>sceneMenu(true),true)); }; return {r,c,key}; }
         if(key==='joy'){ const c=div('obtn',w); c.textContent='MAP JOYSTICK / D-PAD'; c.onclick=ev=>{ ev.stopPropagation(); joySetup(); }; return {r,c,key}; }
         if(key==='rap'){ const c=div('obtn',w); const paint=()=>{ c.textContent=RAP.on?'✓ EVERYTHING UNLOCKED':'LOAD DLC.RAP FILE'; c.classList.toggle('ohot',RAP.on); }; paint();
           const fi=document.createElement('input'); fi.type='file'; fi.accept='.rap,.RAP,*/*'; fi.style.display='none'; w.appendChild(fi);
@@ -2081,7 +2083,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
         else if(e.bar){ const n=Math.round(VOL[e.key]*10); [...e.bar.children].forEach((c,j)=>c.classList.toggle('f',j<n)); e.v.textContent=n*10+'%'; }
         else if(CH[e.key]) e.c.textContent=CH[e.key][SET[e.key]]; });
       const k=els[sel]&&els[sel].key;
-      dtxt.innerHTML=k==='joy'?'Choose what moves your beast (sticks / D-pad), the stick dead zone, flip up/down, or teach it each direction by pushing it.<small>Great for arcade sticks and unusual controllers. Saved for each controller.</small>':k==='rap'?(RAP.on?'🔓 <b style="color:#ffd040">DLC.RAP is active</b> — every DLC beast and stage, Create a Beast, every costume, the boss, max skills and Ultra Beast are unlocked.':'Put <b>DLC.RAP</b> in the game folder next to index.html, or load it here.<small>It unlocks everything in the game.</small>'):k==='pad1'||k==='pad2'?padWho(k):k==='pad'?padTxt():k==='upd'?'You have version <b style="color:#ffd040">v'+GAME_VERSION+'</b>. Check GitHub for a newer one.':k==='fps'?DESC.fps+'<small style="color:'+(fpsCap()>MON_HZ*1.03?'#ff8a6a':'')+'">Your monitor: '+MON_HZ+' Hz</small>':(DESC[k]||'');
+      dtxt.innerHTML=k==='prof'?'Your name (shown online) and your MAIN beast.<small>Press J to change them.</small>':k==='joy'?'Choose what moves your beast (sticks / D-pad), the stick dead zone, flip up/down, or teach it each direction by pushing it.<small>Great for arcade sticks and unusual controllers. Saved for each controller.</small>':k==='rap'?(RAP.on?'🔓 <b style="color:#ffd040">DLC.RAP is active</b> — every DLC beast and stage, Create a Beast, every costume, the boss, max skills and Ultra Beast are unlocked.':'Put <b>DLC.RAP</b> in the game folder next to index.html, or load it here.<small>It unlocks everything in the game.</small>'):k==='pad1'||k==='pad2'?padWho(k):k==='pad'?padTxt():k==='upd'?'You have version <b style="color:#ffd040">v'+GAME_VERSION+'</b>. Check GitHub for a newer one.':k==='fps'?DESC.fps+'<small style="color:'+(fpsCap()>MON_HZ*1.03?'#ff8a6a':'')+'">Your monitor: '+MON_HZ+' Hz</small>':(DESC[k]||'');
       notes.style.display=k==='upd'&&notes.textContent?'':'none'; }
     const hzT=setInterval(()=>{ if(!box.isConnected) clearInterval(hzT); else show(); },1000);
     const close=()=>{ box.remove(); opts=null; controls=true; saveVol(); };
@@ -2089,7 +2091,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     opts=(k,nav)=>{ if(k==='q'||k==='e'||k==='tab'){ setTab(tab+(k==='q'?-1:1)); return; }
       if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+els.length)%els.length; show(); sfx('tigerclaw',.2,1.4); }
       else if(nav==='left'||nav==='right'){ const e=els[sel]; if(e.bar){ VOL[e.key]=clamp(Math.round(VOL[e.key]*10+(nav==='right'?1:-1))/10,0,1); saveVol(); show(); sfx('tigerclaw',.4); } else if(e.key==='fs') toggleFS(); else if(CH[e.key]) change(e.key,nav==='right'?1:-1); }
-      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='joy') joySetup(); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
+      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='joy') joySetup(); else if(nav==='ok'&&els[sel].key==='prof') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
       else if(nav==='ok'&&CH[els[sel].key]) change(els[sel].key,1); else if(nav==='back') close(); };
     build(); show();
   }
@@ -2107,7 +2109,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   S.frame=(dt,sec)=>{ fx.step(dt*60); if(Math.random()<.15) fx.embers(1,{x:0,y:700,w:1280,h:30}); fx.draw();
     if(phase==='menu'&&has3&&stId>=0){ stT+=dt; if(stT>15) nextStage(); STAGE.draw(sec,{x:640+Math.sin(sec*.11)*240,z:1.04+.03*Math.sin(sec*.07)},[0,0]); }
     GLR.clear(); if(phase!=='menu') return;
-    featT+=dt; if(featT>6.5){ featT=0; const f=feat[featSide]; featSide=1-featSide; f.idx=pickF([feat[0].idx,feat[1].idx]); f.pup.setChar(f.idx); f.roar=1.3; featLab(f); restartAnim(f.lab,'pop'); fx.burst(f.k?1135:145,590,COLOR[f.idx],1.1); sfx('tigerclaw',.25,1.3); }
+    featT+=dt; if(featT>6.5){ featT=0; const f=feat[0].mainB?feat[1]:feat[featSide]; featSide=1-featSide; f.idx=pickF([feat[0].idx,feat[1].idx]); f.pup.setChar(f.idx); f.roar=1.3; featLab(f); restartAnim(f.lab,'pop'); fx.burst(f.k?1135:145,590,COLOR[f.idx],1.1); sfx('tigerclaw',.25,1.3); }
     feat.forEach(f=>{ f.t+=dt; if(f.roar>0) f.roar-=dt; f.pup.blend(withRest(f.roar>0?POSE.roar(f.t):POSE.fight(f.t)),f.roar>0?.3:.12);
       f.pup.draw(f.k?1135:145,662,.25,f.k?-1:1,{glow:[...hex2rgb(COLOR[f.idx]),.55]}); }); };
 
@@ -2559,7 +2561,7 @@ function sceneSelect(mode){
     dheads.forEach((h,q2)=>h.el.classList.toggle('on',q2===dk)); if(sound) sfx('tigerclaw',.2); preview();
     if(!dlcOwned(id)){ const {s,name}=sideOf(); s.dim=1; (name===nameL?movesL:movesR).textContent='🔒 LOCKED  ·  buy in SHOP → DLC BEASTS for '+dlcPrice(id).toLocaleString()+' Beast Coins'; (name===nameL?cosL:cosR).textContent=''; } }
   const refresh=()=>dlc?setD(dk,false):setCur(cur,false);
-  setCur(1,false); helpText();
+  { const mn=MAIN.get(); if(mn!==null&&mn<=12) setCur(mn+1,false); else if(mn!==null&&DLC_IDS.includes(mn)){ setCur(1,false); dk=DLC_IDS.indexOf(mn); setDlc(true); } else setCur(1,false); } helpText();
 }
 let ladderCache=null;
 const COMBO_PICK={"0":["A","N","E","G3","H2","C","XKFK","XFKCH","AT","AJ","AN","XFKFK","AQ","AS","AU","S","XKAI","XDDAI","AH","XKCHAI","AX","XFKAI","XCHDDDS","B","AY","Q","XFKCHAI","XCHDDLO","XCHDDK","XCHKLO","XCHFKK","XCHCH","XCHFKDS","XCHKFK","XCHDDFK","XCHFKLO","XCHLOK","XCHLOFK","J","K"],"1":["A","D","S","AT","H2","AJ","AN","XDDCHAI","XAILO","B","E","AZ","XCHFPFK","P","XAIFK","XCHDS","XCHDDDS","F","AH","AQ","XFPCHAI","XCHDSLO","XCHFP","I","AY","AX","Q","XFPJ","XCHKDS","XCHDSFK","XCHKLO","XKCHAI","XCHKFP","XCHCH","XCHLOFP","XLOCHAI","XCHLOFK","XCHFPLO","J","K"],"2":["AV","AJ","AK","G2","A","D","AH","AQ","F","H2","XAIDD","M","AZ","XBPFK","AX","XDDCHAI","XBPCHAI","XFKBP","S","B","XAIBP","XCHLODD","AL","XCHBPFK","XCHCH","I","Q","XCHKDD","XCHDDLO","XCHLOFK","XCHDDFK","XCHFKDD","XCHFKK","XCHKLO","XCHKFK","XCHKBP","XCHFKLO","XCHFKBP","J","K"],"3":["P","XFKJ","XJDS","N","AJ","F","A","D","I","XDSFK","AL","R","XFKCH","XDSAI","AH","XDSLO","AX","AN","C","XJFK","AQ","E","XFKAI","XCHLOK","B","Q","AS","AU","XDSDS","XLOCHAI","XCHLOFK","XCHDSLO","XDSCHAI","XCHFKK","XCHKFK","XCHDSK","XCHKLO","XCHFKLO","K","J"],"4":["AK","G3","A","D","I","AU","H2","AY","XKLO","M","XKAI","AJ","N","AN","AQ","XFKAI","P","AT","Q","AH","B","XLOCH","XCHDSK","XCHFP","XFKCHAI","XCHBPFK","XLOCHAI","XCHDSFK","XCHBPK","XCHFKBP","XCHLOBP","XCHLOK","XCHBPFP","XCHKFK","XCHLOFK","XCHKFP","XCHFKFP","XCHLOFP","K","J"],"5":["XLODS","XAIDS","XLOJ","XLOAI","XJAI","XDDLO","AZ","N","XLODD","XDDFK","P","XAIK","D","XLOLO","XDSCHAI","E","AN","XAILO","XDDCHAI","A","B","C","S","AH","AT","AU","AX","XAIFK","AQ","XLOCH","AY","XKCHAI","F","XAICH","I","Q","XCHFK","XCHFKK","K","J"],"6":["AL","XFKJ","G2","XJDD","XJAI","XDSFK","XAIK","XFKDD","E","XLOJ","A","C","B","D","Q","S","AH","AQ","AU","AX","AT","XDDAI","XFKLO","XFKFK","XLODD","XAIDD","XLOAI","N","F","XAILO","AN","XAIFK","AZ","AS","XCHDSDD","I","XLOCH","XLOCHAI","K","J"],"7":["M","XLOK","XJK","C","AN","XJAI","XKK","AT","A","H2","XDSCHAI","XDDLO","XDDCH","XLOLO","S","XFKFK","XLOCH","G3","B","AQ","E","AK","AS","AJ","AX","I","XCHDDFK","XCHLOFK","XDDCHAI","XLOCHAI","XCHKFK","P","XCHFKK","AZ","AH","XKCHAI","Q","AY","K","J"],"8":["H2","C","XFKLO","XFKFK","AN","XJAI","A","F","B","AK","XCHKLO","O","XFKAI","AW","XCHFK","I","P","XAIK","XJCH","N","G3","XLOCH","XCHDDFK","AH","XCHFPFK","M","XCHKFK","AQ","AS","XCHDDK","AT","AX","XKCHAI","XDDAI","AJ","XLOCHAI","AY","XLOAI","K","J"],"9":["O","XAIJ","XAIDD","AL","AN","A","B","D","Q","R","S","AH","AQ","XLOLO","XLOFP","G3","XFKFK","XLOCH","XAIK","G","C","XDSFP","E","XAILO","XAIFP","AT","F","N","XDSAI","XFKAI","XDDCH","I","XFKFP","XAICH","XDDAI","XJAI","AX","XDSCHAI","K","J"],"10":["XBPBP","G2","XBPFP","XBPAI","XBPDD","G","N","XFPAI","XBPDS","AV","XDSCH","F","XJAI","XAIBP","A","Q","XAILO","XAIK","D","AZ","AQ","AJ","I","XLOCHAI","AX","R","XFKCHAI","B","XCHFPLO","XCHFKDD","AH","S","XCHAI","AU","XCHLOBP","XCHLOFP","XCHLODD","XCHLODS","K","J"],"12":["XDDFK","G3","AN","C","N","AW","F","AT","AZ","A","E","D","XKFP","XFPFP","AK","H2","AJ","XFKAI","XKAI","AH","AQ","XBPAI","XCHLOK","XLOCHAI","P","AY","I","XFKCHAI","AS","XCHLOFK","AX","B","Q","S","XCHDSFK","XCHFKK","XCHKFK","XKCHAI","K","J"]};   // per beast: the 10 combos that connect best (picked by simulating every candidate)
@@ -2763,7 +2765,7 @@ function sceneOSkills(){
 const PST={menu:['In the menus','menu'],shop:['In the shop','menu'],create:['Creating a beast','menu'],lobby:['In the online lobby','lobby'],room:['In a room (waiting)','lobby'],
   rankq:['Searching for ranked','ranked'],ranked:['Playing RANKED online','ranked'],friendly:['Playing a room match','fight'],ghost:['Ghost Mode','fight'],arcade:['Arcade','fight'],
   versus:['Versus','fight'],cpuvs:['Watching CPU VS CPU','fight'],tag:['Tag Team','fight'],tagvs:['Tag Team VS','fight'],practice:['Practice','menu'],replay:['Watching a replay','menu']};
-const PRES={ B:null, conn:null, pid:null, st:'menu', c:0, peers:{}, lb:{}, failT:0,
+const PRES={ B:null, conn:null, pid:null, st:'menu', c:(()=>{ try{ return +localStorage.getItem('bk_main')||0; }catch(e){ return 0; } })(), peers:{}, lb:{}, failT:0,
   id(){ if(this.pid) return this.pid; let p=null; try{ p=localStorage.getItem('bk_pid'); }catch(e){} if(!p||!/^p[a-z0-9]{6,14}$/.test(p)){ p='p'+Math.random().toString(36).slice(2,12); try{ localStorage.setItem('bk_pid',p); }catch(e){} } return this.pid=p; },
   start(){ if(this.conn) return this.conn; if(Date.now()-this.failT<60000) return Promise.resolve(null);
     this.conn=P2P.bus('u-'+this.id(),'pres/'+this.id(),m=>{ try{ BUDS.onSig(m); }catch(e){} }).then(B=>{ this.B=B; B.onTopic=(rel,txt)=>this.onTopic(rel,txt); B.sub('pres/+'); B.sub('lb/+');
@@ -2827,6 +2829,59 @@ window.BUDS=null; const BUDS={ list:{}, pend:{}, q:[], pop:null,
     const myC=OKB(PRES.c|0); toast('Connecting to '+x.nm+'…');
     P2P.join(x.code,R=>{ P2P.fromLobby=true; p2pHello(R,false,myC,true,m=>toast(m||'The match could not start'),(on,oc)=>{ sfx('tigerlogo'); toast('MATCH!  vs '+on+' · '+NAMES[oc]); }); },()=>{},m=>toast('Could not connect: '+m)).catch(()=>toast('Could not connect — try again')); } };
 BUDS.load(); window.BUDS=BUDS;
+// ---------------------------------------------------------------- FIRST TIME PLAYING: your name + your MAIN beast
+const MAIN={ get(){ let v=null; try{ v=localStorage.getItem('bk_main'); }catch(e){} if(v===null||v==='') return null; v=v|0; return ROSTER().includes(v)&&v!==BOSS&&dlcOwned(v)?v:null; },
+  set(v){ try{ localStorage.setItem('bk_main',String(v)); }catch(e){} },
+  done(){ try{ return !!localStorage.getItem('bk_welcome'); }catch(e){ return true; } }, finish(){ try{ localStorage.setItem('bk_welcome','1'); }catch(e){} } };
+function sceneWelcome(done,again){
+  const S=clearScene(); playMusic('jungleselect',.45); PRES.set&&PRES.set('menu');
+  const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.35) saturate(1.3)'; const fx=new FX(stage); fx.embers(50,{x:0,y:100,w:1280,h:620},'255,170,60'); div('vignette');
+  GLR.attach(stage); let step=0, pick=MAIN.get()??0, t=0; const pup=new Puppet(pick);
+  const title=text(again?'YOUR PROFILE':'WELCOME TO BEAST KILLER',0,26,1280,70,58,'#ffd040'); title.style.cssText+=";font-style:italic;font-weight:900;text-shadow:4px 4px 0 #000,0 0 24px rgba(255,150,0,.6);letter-spacing:2px";
+  const by=text('created by '+GAME_AUTHOR,0,92,1280,26,18,'#fff'); by.style.cssText+=';letter-spacing:4px;opacity:.75;text-shadow:2px 2px 0 #000';
+  const box=div('opts'); box.classList.add('big'); Object.assign(box.style,{left:'330px',top:'140px',width:'900px',height:'540px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
+  const stepL=div('',stage); Object.assign(stepL.style,{position:'absolute',left:'40px',top:'150px',width:'280px',whiteSpace:'nowrap',font:"italic 900 19px 'Arial Black',Impact,sans-serif",color:'#fff',textShadow:'2px 2px 0 #000',lineHeight:'1.7'});
+  const ROST=()=>ROSTER().filter(i=>i!==BOSS&&dlcOwned(i)&&!(MOVESETS[i]&&MOVESETS[i].empty));
+  function paintSteps(){ stepL.innerHTML=['1 · YOUR NAME','2 · YOUR MAIN BEAST','3 · READY!'].map((x,i)=>`<div style="color:${i===step?'#ffd040':i<step?'#6ee07a':'#777'}">${i<step?'✓ ':''}${x}</div>`).join(''); }
+  let inp=null;
+  function stepName(){ step=0; paintSteps(); box.innerHTML=''; const h=document.createElement('h2'); h.textContent='WHAT’S YOUR NAME?'; box.appendChild(h);
+    const sub=div('ohint',box); sub.style.cssText='text-align:center;font:bold 16px Arial;color:#cbb994;margin-bottom:18px'; sub.textContent='Other players see it online, next to your rank, in the lobby and on the leaderboard.';
+    inp=document.createElement('input'); inp.type='text'; inp.maxLength=16; inp.value=PROFILE.name||''; inp.placeholder='Type your name…';
+    inp.style.cssText="display:block;margin:10px auto;width:520px;padding:16px 20px;border-radius:14px;border:3px solid #ffb000;background:rgba(0,0,0,.6);color:#fff;font:900 30px Arial;text-align:center;outline:none;letter-spacing:2px";
+    box.appendChild(inp); const err=div('ohint',box); err.style.cssText='text-align:center;font:bold 15px Arial;color:#ff8a6a;min-height:22px;margin-top:6px';
+    const go=div('obtn',box); go.style.cssText='display:block;margin:22px auto 0;width:260px;padding:12px;text-align:center;border-radius:12px;cursor:pointer;background:linear-gradient(180deg,#ffd76a,#e09a1a);color:#2a1600;font:900 20px Arial'; go.textContent='NEXT ▶ (Enter)';
+    const tip=div('ohint',box); tip.style.cssText='margin-top:auto;text-align:center;font:bold 13px Arial;color:#9a8c70'; tip.textContent='2 to 16 letters or numbers. You can change it later in Settings → System → PROFILE.';
+    const next=()=>{ const n=cleanName(inp.value); if(n.length<2){ err.textContent='Please type at least 2 characters'; sfx('tigerclaw',.5,.6); inp.focus(); return; } PROFILE.setName(n); sfx('tigerlogo1',.6); inp.blur(); inp=null; stepMain(); };
+    go.onclick=e=>{ e.stopPropagation(); next(); }; inp.onclick=e=>e.stopPropagation();
+    inp.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter') next(); else if(e.key==='Escape'&&again){ inp.blur(); finish(true); } };
+    setTimeout(()=>{ try{ inp&&inp.focus(); }catch(e){} },350); }
+  let cells=[];
+  function stepMain(){ step=1; paintSteps(); box.innerHTML=''; const h=document.createElement('h2'); h.textContent='PICK YOUR MAIN BEAST'; box.appendChild(h);
+    const sub=div('ohint',box); sub.style.cssText='text-align:center;font:bold 15px Arial;color:#cbb994;margin:-4px 0 12px'; sub.textContent='Your main is ready first on Beast Select, stars on the main menu and shows online.';
+    const grid=div('',box); grid.style.cssText='display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 6px';
+    const L=ROST(); if(!L.includes(pick)) pick=L[0];
+    cells=L.map(i=>{ const c=div('',grid); c.style.cssText=`cursor:pointer;border-radius:14px;padding:6px 0 4px;text-align:center;background:rgba(255,255,255,.05);border:3px solid rgba(255,255,255,.08);transition:transform .12s`;
+      const im=document.createElement('img'); im.src=IMG(SEL_HEAD[i]); im.style.cssText='width:74px;height:74px;object-fit:contain;display:block;margin:0 auto'; c.appendChild(im);
+      const n=div('',c); n.style.cssText='font:900 13px Arial;color:#fff;letter-spacing:1px;margin-top:2px'; n.textContent=NAMES[i].toUpperCase(); c.onclick=e=>{ e.stopPropagation(); if(pick===i) confirm(); else setPick(i); }; c.idx=i; return c; });
+    const tip=div('ohint',box); tip.style.cssText='margin-top:auto;text-align:center;font:bold 13px Arial;color:#9a8c70'; tip.textContent=isTouch?'Tap a beast, tap again to choose it':'A / D / W / S choose   ·   J / Enter choose this beast'+(again?'   ·   Esc back':'');
+    setPick(pick,true); }
+  function setPick(i,quiet){ pick=i; cells.forEach(c=>{ const on=c.idx===i; c.style.borderColor=on?COLOR[i]:'rgba(255,255,255,.08)'; c.style.background=on?`${COLOR[i]}33`:'rgba(255,255,255,.05)'; c.style.transform=on?'scale(1.08)':''; });
+    pup.setChar(i); pup.costume=cosOf(i); if(!quiet) sfx('tigerclaw',.25,1.3); }
+  function confirm(){ MAIN.set(pick); PRES.c=pick; sfx('tigerlogo'); flashScreen(COLOR[pick]+'88'); fx.burst(160,560,COLOR[pick],2); step=2; paintSteps(); box.innerHTML='';
+    const h=document.createElement('h2'); h.textContent='YOU’RE READY!'; box.appendChild(h);
+    const m=div('',box); m.style.cssText='text-align:center;font:900 26px Arial;color:#fff;line-height:1.6;margin-top:30px'; m.innerHTML=`Welcome, <span style="color:#ffd040">${(PROFILE.name||'').replace(/[<>&]/g,'')}</span>!<br>Your main beast: <span style="color:${COLOR[pick]}">${NAMES[pick].toUpperCase()}</span>`;
+    const tip=div('ohint',box); tip.style.cssText='text-align:center;font:bold 15px Arial;color:#cbb994;margin-top:26px'; tip.textContent='Change them any time: Settings → System → PROFILE';
+    const go=div('obtn',box); go.style.cssText='display:block;margin:30px auto 0;width:300px;padding:14px;text-align:center;border-radius:12px;cursor:pointer;background:linear-gradient(180deg,#ffd76a,#e09a1a);color:#2a1600;font:900 22px Arial'; go.textContent=again?'BACK TO THE MENU (J)':'LET’S FIGHT! (J)';
+    go.onclick=e=>{ e.stopPropagation(); finish(); }; }
+  let left=false; function finish(cancel){ if(left) return; left=true; if(!cancel) MAIN.finish(); wipe(()=>done()); }
+  S.onKey=(k,nav)=>{ if(step===0){ if(!inp&&nav==='ok') stepName(); return; }
+    if(step===1){ const L=cells.map(c=>c.idx), i=L.indexOf(pick);
+      if(nav==='left') setPick(L[(i-1+L.length)%L.length]); else if(nav==='right') setPick(L[(i+1)%L.length]);
+      else if(nav==='up') setPick(L[Math.max(0,i-6)]); else if(nav==='down') setPick(L[Math.min(L.length-1,i+6)]);
+      else if(nav==='ok'||k==='j') confirm(); else if(nav==='back'){ if(again) finish(true); else stepName(); } return; }
+    if(step===2&&(nav==='ok'||k==='j')) finish(); };
+  S.frame=dt=>{ fx.step(dt*60); fx.draw(); GLR.clear(); t+=dt; if(step>=1){ pup.blend(withRest(POSE.fight(t)),.12); pup.draw(175,690,.5,1,{glow:[...hex2rgb(COLOR[pick]),.55]}); } };
+  stepName(); paintSteps(); }
 // ---------------------------------------------------------------- HELP: report bugs & glitches · updates · quick fixes
 const GAME_AUTHOR='KILLERMJKO';
 function set2Css(){
