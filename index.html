@@ -298,7 +298,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.19', GAME_NOTES='Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.20', GAME_NOTES='JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -507,11 +507,11 @@ function padSetup(done){
   const msg=div('orow',ov); msg.style.justifyContent='center'; msg.style.fontSize='22px'; const sub=div('ohint',ov); const lst=div('ohint',ov); lst.style.whiteSpace='pre-line';
   const STEPS=[['B','J — PUNCH'],['A','K — KICK'],['X','U — EXTRA MOVE 1'],['Y','I — EXTRA MOVE 2'],['RT','O — SPECIAL'],['RB','L — TAG'],['LB','H — BLOCK'],['ST','START / PAUSE'],['SE','BACK / SELECT']];
   let step=0, map={LT:-1}, base=null, gid=null; PAD.learn=true;
-  const ask=()=>{ if(step>=STEPS.length){ PAD.cfg[gid]=map; PAD.save(); finish('🎮 Controller buttons saved'); return; }
+  const ask=()=>{ if(step>=STEPS.length){ PAD.cfg[gid]={...map,...(PAD.cfg[gid]&&PAD.cfg[gid].joy?{joy:PAD.cfg[gid].joy}:{})}; PAD.save(); finish('🎮 Controller buttons saved'); return; }
     msg.textContent='Press the button for:  '+STEPS[step][1]; sub.textContent=(gid?'Controller: '+gid.slice(0,48):'Press a button on your controller')+'   ·   Esc = cancel   ·   R = reset to default';
     lst.textContent=STEPS.slice(0,step).map(s=>s[1]+'  →  button '+map[s[0]]).join('\n'); };
   const finish=t=>{ PAD.learn=false; PAD.resync=true; clearInterval(iv); removeEventListener('keydown',kd,true); ov.remove(); toast(t); done&&done(); };
-  const kd=e=>{ e.stopImmediatePropagation(); e.preventDefault(); const k=e.key.toLowerCase(); if(k==='escape') finish('Controller setup cancelled'); else if(k==='r'){ const g=pads()[0], id=gid||(g&&g.id); if(id){ delete PAD.cfg[id]; PAD.save(); } finish('🎮 Controller reset to default buttons'); } };
+  const kd=e=>{ e.stopImmediatePropagation(); e.preventDefault(); const k=e.key.toLowerCase(); if(k==='escape') finish('Controller setup cancelled'); else if(k==='r'){ const g=pads()[0], id=gid||(g&&g.id); if(id){ const j=PAD.cfg[id]&&PAD.cfg[id].joy; delete PAD.cfg[id]; if(j) PAD.cfg[id]={joy:j}; PAD.save(); } finish('🎮 Controller reset to default buttons'); } };
   addEventListener('keydown',kd,true);
   { const ps=pads(); if(ps.length) base=ps.map(g=>g.buttons.map(b=>b.pressed||b.value>.5)); }
   const iv=setInterval(()=>{ const ps=pads(); if(!ps.length){ msg.textContent='Plug in a controller and press a button'; return; }
@@ -526,13 +526,16 @@ const PAD={ prev:[{},{}], on:false, p2ok:false, learn:false, hat:{}, cfg:(()=>{ 
   player(i){ return PAD.p2ok?(i===0?SET.pad1:i===1?SET.pad2:0):0; },      // 2-player modes use the CONTROLLER 1 / 2 setting; 1-player modes: every pad is P1
   map(i){ return PAD.player(i)===0?{left:'a',right:'d',up:'w',down:'s',X:'i',Y:'o',B:'j',A:'k',RT:'l',RB:'u',LB:'h',LT:'h',ST:'p',SE:'escape'}      // X=U · Y=I · B=J · A=K · RT/R2 special · RB/R1 tag
                       :{left:'arrowleft',right:'arrowright',up:'arrowup',down:'arrowdown',X:'7',Y:'8',B:'1',A:'2',RT:'3',RB:'0',LB:'5',LT:'5',ST:'p',SE:'escape'}; },
-  read(g){ const b=n=>!!(g.buttons[n]&&(g.buttons[n].pressed||g.buttons[n].value>.5)), ax=n=>g.axes[n]||0, D=.45, std=g.mapping==='standard', cm=this.cfg[g.id];
+  read(g){ const b=n=>!!(g.buttons[n]&&(g.buttons[n].pressed||g.buttons[n].value>.5)), ax=n=>g.axes[n]||0, std=g.mapping==='standard', cm=this.cfg[g.id], J=(cm&&cm.joy)||{}, D=J.dz||.45;
     let hl=false,hr=false,hu=false,hd=false;
     if(!std){ const hv=g.axes[9]; if(typeof hv==='number'){ if(Math.abs(hv)>1.1) this.hat[g.id]=1;                      // generic pads: d-pad as a "hat" axis (rests at ~3.29)
         else if(this.hat[g.id]){ const q=Math.round((hv+1)/(2/7)); hu=q===0||q===1||q===7; hr=q>=1&&q<=3; hd=q>=3&&q<=5; hl=q>=5&&q<=7; } }
       if(g.axes.length>7){ hl=hl||ax(6)<-.5; hr=hr||ax(6)>.5; hu=hu||ax(7)<-.5; hd=hd||ax(7)>.5; } }
-    const DEF={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,SE:8,ST:9}, B=n=>{ const k=cm&&cm[n]!==undefined?cm[n]:DEF[n]; return k>=0&&b(k); };
-    return {left:(std&&b(14))||hl||ax(0)<-D, right:(std&&b(15))||hr||ax(0)>D, up:(std&&b(12))||hu||ax(1)<-D, down:(std&&b(13))||hd||ax(1)>D,
+    const DEF={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,SE:8,ST:9}, DB=J.dirs?Object.values(J.dirs).filter(x=>x&&x.b!==undefined).map(x=>x.b):[], B=n=>{ const k=cm&&cm[n]!==undefined?cm[n]:DEF[n]; return k>=0&&!DB.includes(k)&&b(k); };      // a button taught as a direction never also attacks
+    const mv=J.mv||'all', iv=J.inv?-1:1, dp=mv==='all'||mv==='dp'||mv==='both', s1=mv==='all'||mv==='ls'||mv==='both', s2=mv==='rs'||mv==='both';
+    const dir=(d,bt,hh,a,sg)=>{ const L=J.dirs&&J.dirs[d]; if(L) return L.b!==undefined?b(L.b):ax(L.a)*L.s>Math.max(.3,D);      // a direction you taught it
+      return (dp&&((std&&b(bt))||hh))||(s1&&(a===1?ax(1)*iv:ax(0))*sg>D)||(s2&&(a===1?ax(3)*iv:ax(2))*sg>D); };
+    return {left:dir('left',14,hl,0,-1), right:dir('right',15,hr,0,1), up:dir('up',12,hu,1,-1), down:dir('down',13,hd,1,1),
       A:B('A'), B:B('B'), X:B('X'), Y:B('Y'), LB:B('LB'), RB:B('RB'), LT:B('LT'), RT:B('RT'), SE:B('SE'), ST:B('ST')}; },
   poll(){ if(this.learn){ this.prev=[{},{}]; requestAnimationFrame(()=>this.poll()); return; } let pads=[];
     if(this.resync){ this.resync=false; try{ [...(navigator.getGamepads?navigator.getGamepads():[])].filter(g=>g&&g.connected).slice(0,2).forEach((g,i)=>this.prev[i]=this.read(g)); }catch(e){} requestAnimationFrame(()=>this.poll()); return; }      // buttons still held after setup don't fire
@@ -1976,7 +1979,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     const TABS=[['GAMEPLAY',[['AI DIFFICULTY','diff'],['ROUNDS','rounds'],['CAMERA ZOOM','cam'],['SLOW MOTION','slow'],['REPLAYS','replay']]],
       ['VIDEO',[['GRAPHICS','gfx'],['FRAME RATE','fps'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['MOTION BLUR','mblur']]],
       ['AUDIO',[['MUSIC','music'],['SOUND FX','sfx']]],
-      ['SYSTEM',[['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['GAME UPDATES','upd'],['DLC.RAP','rap']]]];
+      ['SYSTEM',[['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['JOYSTICK SETUP','joy'],['GAME UPDATES','upd'],['DLC.RAP','rap']]]];
     const DESC={diff:'How tough the computer beasts fight.',rounds:'How many rounds win a match.',cam:'How close the camera is in fights.<small>Mid-fight: pause with P, then press C</small>',
       slow:'Slow motion on big hits and K.O.s.',replay:'Show the K.O. replay at the end of a match.',gfx:'Quality of the 3D stages. Lower it if the game runs slow.',
       fps:'Frame-rate limit. MAX = as fast as your monitor can go.',fs:'Fill the whole screen. (F11 works too.)',fx:'Sparks, dust and hit effects.',flash:'Bright screen flashes on big hits. Turn OFF if flashes bother you.',
@@ -1988,6 +1991,64 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     const desc=div('sdesc',box), dtxt=div('',desc), notes=div('ohint onotes',desc);
     const hint=div('shint',box); hint.textContent=isTouch?'Tap a tab or a setting · tap outside to close':'W / S  choose     A / D  change     Q / E or LB / RB  tab     Esc or B  close';
     let els=[];
+    function joySetup(){
+      const pads=()=>{ try{ return [...(navigator.getGamepads?navigator.getGamepads():[])].filter(g=>g&&g.connected); }catch(e){ return []; } };
+      const jb=div('opts'); jb.classList.add('big','set2'); jb.style.zIndex=45; const h=document.createElement('h2'); h.textContent='🕹 JOYSTICK SETUP'; jb.appendChild(h);
+      const who=div('sdesc',jb); who.style.cssText+=';margin:0 0 10px;min-height:0;padding:8px 14px';
+      const rowsJ=div('',jb); const live=div('',jb); live.style.cssText='display:flex;gap:18px;justify-content:center;align-items:center;margin:8px 0';
+      const pad=(lab)=>{ const w=div('',live); w.style.cssText='text-align:center;font:bold 12px Arial;color:#bfae88'; const c=div('',w); c.style.cssText='position:relative;width:86px;height:86px;border-radius:50%;border:3px solid #6a4a14;background:rgba(0,0,0,.5);margin:0 auto 4px';
+        const d=div('',c); d.style.cssText='position:absolute;width:18px;height:18px;border-radius:50%;background:#ffd040;left:34px;top:34px;box-shadow:0 0 8px #ffb000'; const dz=div('',c); dz.style.cssText='position:absolute;border:1px dashed rgba(255,255,255,.35);border-radius:50%'; w.appendChild(document.createTextNode(lab)); return {d,dz}; };
+      const LS=pad('LEFT STICK'), RS=pad('RIGHT STICK');
+      const arrows=div('',live); arrows.style.cssText='display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:3px';
+      const AR={}; [['','up',''],['left','','right'],['','down','']].flat().forEach(k=>{ const c=div('',arrows); if(!k) return; c.textContent={up:'▲',down:'▼',left:'◀',right:'▶'}[k]; c.style.cssText='display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(255,255,255,.08);color:#777;font:900 16px Arial'; AR[k]=c; });
+      const say=div('ohint',jb); say.style.cssText='text-align:center;font:bold 15px Arial;color:#ffd76a;min-height:22px;margin:4px 0';
+      const hint=div('shint',jb); hint.textContent='W / S choose     A / D change     J select     Esc or B back';
+      let ci=0, jsel=0, learn=null;
+      const MV=[['all','LEFT STICK + D-PAD'],['ls','LEFT STICK ONLY'],['rs','RIGHT STICK ONLY'],['dp','D-PAD ONLY'],['both','BOTH STICKS + D-PAD']];
+      const cur=()=>pads()[ci], cfgOf=g=>{ const c=PAD.cfg[g.id]=PAD.cfg[g.id]||{}; c.joy=c.joy||{}; return c.joy; };
+      const R=[['MOVE WITH','mv'],['STICK DEAD ZONE','dz'],['FLIP UP / DOWN','inv'],['TEACH DIRECTIONS','learn'],['RESET JOYSTICK','reset']];
+      function drawJ(){ const ps=pads(), g=cur(); if(ci>=ps.length) ci=0;
+        who.innerHTML=ps.length?`🎮 <b style="color:#ffd040">CONTROLLER ${ci+1}</b>${ps.length>1?' <small style="display:inline">(Q / E switch)</small>':''}<small>${String(g.id).slice(0,60)}</small>`:'🎮 Plug in a controller and press a button';
+        rowsJ.innerHTML=''; if(!g) return; const J=cfgOf(g);
+        R.forEach(([lab,k],i)=>{ const r=div('orow',rowsJ); r.classList.toggle('on',i===jsel); const b=document.createElement('b'); b.textContent=lab; r.appendChild(b); const w=div('oval',r);
+          const val=k==='mv'?(J.dirs?'TAUGHT DIRECTIONS':(MV.find(m=>m[0]===(J.mv||'all'))||MV[0])[1]):k==='dz'?Math.round((J.dz||.45)*100)+'%':k==='inv'?(J.inv?'ON':'OFF'):k==='learn'?(J.dirs?'✓ CUSTOM — J to redo':'PRESS J'):'PRESS J';
+          if(k==='learn'||k==='reset'){ const c=div('obtn',w); c.textContent=val; c.onclick=e=>{ e.stopPropagation(); jsel=i; act(); }; }
+          else { const lt=div('oarr',w); lt.textContent='◀'; const c=div('ochoice',w); c.textContent=val; const rt=div('oarr',w); rt.textContent='▶'; lt.onclick=e=>{ e.stopPropagation(); jsel=i; chg(-1); }; rt.onclick=c.onclick=e=>{ e.stopPropagation(); jsel=i; chg(1); }; }
+          r.onclick=e=>{ e.stopPropagation(); jsel=i; drawJ(); }; }); }
+      function chg(d){ const g=cur(); if(!g) return; const J=cfgOf(g), k=R[jsel][1];
+        if(k==='mv'){ const i=MV.findIndex(m=>m[0]===(J.mv||'all')); J.mv=MV[(i+d+MV.length)%MV.length][0]; if(J.dirs){ delete J.dirs; say.textContent='Taught directions cleared — using '+MV.find(m=>m[0]===J.mv)[1]; } }
+        else if(k==='dz') J.dz=clamp(Math.round(((J.dz||.45)+d*.05)*100)/100,.15,.8);
+        else if(k==='inv') J.inv=J.inv?0:1;
+        PAD.save(); sfx('tigerclaw',.35); drawJ(); }
+      function act(){ const g=cur(); if(!g) return; const k=R[jsel][1];
+        if(k==='reset'){ delete cfgOf(g).dirs; const c=PAD.cfg[g.id]; delete c.joy; PAD.save(); say.textContent='Joystick back to default (left stick + D-pad, 45%)'; sfx('tigerclaw',.4); drawJ(); return; }
+        if(k==='learn') startLearn(); else chg(1); }
+      // teach directions: push each one; buttons or stick/hat axes both work
+      function startLearn(){ const g=cur(); if(!g) return; PAD.learn=true; const id=g.id, D4=['up','down','left','right'], got={}; let n=0, baseB=null, baseA=null;
+        const snap=()=>{ const p=pads().find(x=>x.id===id); return p?{b:p.buttons.map(x=>x.pressed||x.value>.5),a:p.axes.slice()}:null; };
+        const s0=snap(); baseB=s0.b; baseA=s0.a; let waitT=0;
+        const ask=()=>{ say.textContent=n<4?'Push / press:  '+({up:'⬆ UP',down:'⬇ DOWN',left:'⬅ LEFT',right:'➡ RIGHT'}[D4[n]])+'   (Esc = cancel)':''; };
+        learn={stop(msg){ clearInterval(this.iv); PAD.learn=false; PAD.resync=true; learn=null; say.textContent=msg||''; drawJ(); }};
+        learn.iv=setInterval(()=>{ const s=snap(); if(!s){ learn.stop('Controller unplugged'); return; } if(waitT){ if(performance.now()<waitT) return; if(s.b.some((v,j)=>v&&!baseB[j])||s.a.some((v,j)=>Math.abs(v-(baseA[j]||0))>.5&&Math.abs(v)<=1.05)) return; waitT=0; return; }      // let go before the next one
+          let hit=null; const bi=s.b.findIndex((v,j)=>v&&!baseB[j]); if(bi>=0) hit={b:bi};
+          else for(let a=0;a<s.a.length;a++){ const dv=s.a[a]-(baseA[a]||0); if(Math.abs(dv)>.6&&Math.abs(s.a[a])<=1.05){ hit={a,s:Math.sign(s.a[a])||Math.sign(dv)}; break; } }
+          if(!hit) return; if(Object.values(got).some(x=>JSON.stringify(x)===JSON.stringify(hit))){ say.textContent='Already used for another direction — try again'; return; }
+          got[D4[n++]]=hit; sfx('tigerclaw',.4,1.2); waitT=performance.now()+200;
+          if(n>=4){ cfgOf(g).dirs=got; PAD.save(); learn.stop('✓ Directions saved for this controller'); sfx('tigerlogo1',.6); } else ask(); },25); ask(); }
+      const closeJ=()=>{ if(learn) learn.stop(); clearInterval(liveIv); jb.remove(); opts=prevOpts; };
+      const prevOpts=opts;
+      opts=(k,nav)=>{ if(learn){ if(k==='escape'||nav==='back') learn.stop('Cancelled'); return; }
+        if(nav==='back'){ closeJ(); return; } if(k==='q'||k==='e'){ const n=pads().length; if(n>1){ ci=(ci+1)%n; drawJ(); sfx('tigerclaw',.3); } return; }
+        if(nav==='up'||nav==='down'){ jsel=(jsel+(nav==='down'?1:-1)+R.length)%R.length; drawJ(); sfx('tigerclaw',.2,1.4); }
+        else if(nav==='left'||nav==='right'){ const k2=R[jsel][1]; if(k2!=='learn'&&k2!=='reset') chg(nav==='right'?1:-1); }
+        else if(nav==='ok') act(); };
+      if(learn===null){ /* learning catches Esc itself */ }
+      addEventListener('keydown',function esc(e){ if(!jb.isConnected){ removeEventListener('keydown',esc,true); return; } if(learn&&e.key==='Escape'){ e.stopImmediatePropagation(); learn.stop('Cancelled'); } },true);
+      jb.onclick=e=>e.stopPropagation();
+      const liveIv=setInterval(()=>{ if(!jb.isConnected){ clearInterval(liveIv); return; } const g=cur(); if(!g) return; const J=cfgOf(g), dz=J.dz||.45;
+        [[LS,0,1],[RS,2,3]].forEach(([P,ax,ay])=>{ P.d.style.left=(34+(g.axes[ax]||0)*34)+'px'; P.d.style.top=(34+(g.axes[ay]||0)*34)+'px'; const r=dz*43; Object.assign(P.dz.style,{left:(43-r-1.5)+'px',top:(43-r-1.5)+'px',width:(r*2)+'px',height:(r*2)+'px'}); });
+        const o=PAD.read(g); for(const k in AR){ const on=!!o[k]; AR[k].style.background=on?'linear-gradient(180deg,#ffd76a,#e09a1a)':'rgba(255,255,255,.08)'; AR[k].style.color=on?'#2a1600':'#777'; } },40);
+      drawJ(); setTimeout(()=>{ if(jb.isConnected) drawJ(); },400); }
     const toggleFS=()=>{ try{ if(document.fullscreenElement) document.exitFullscreen(); else { const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(p&&p.catch) p.catch(()=>toast('Fullscreen is blocked on this page — press F11 instead')); } }catch(e){ toast('Fullscreen is blocked on this page — press F11 instead'); } sfx('tigerclaw',.4); setTimeout(show,300); };
     const change=(key,d)=>{ const n=CH[key].length; SET[key]=(SET[key]+d+n)%n; saveSet(); if(key==='gfx') applyGfx(); show(); sfx('tigerclaw',.4);
       if(key==='fps'&&fpsCap()>MON_HZ*1.03) toast('Your monitor runs at '+MON_HZ+' Hz — the game can\'t show more than '+MON_HZ+' FPS on it'); };
@@ -1998,6 +2059,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
         r.onclick=ev=>{ ev.stopPropagation(); if(sel!==i){ sel=i; show(); sfx('tigerclaw',.2,1.4); } };
         if(key==='music'||key==='sfx'){ const bar=div('obar',w); for(let j=0;j<10;j++){ const c=div('',bar); c.onclick=ev=>{ ev.stopPropagation(); sel=i; VOL[key]=(j+1)/10; saveVol(); show(); sfx('tigerclaw',.4); }; } const v=div('pct',w); return {r,bar,v,key}; }
         if(key==='pad'){ const c=div('obtn',w); c.textContent='SET UP BUTTONS'; c.onclick=ev=>{ ev.stopPropagation(); padSetup(); }; return {r,c,key}; }
+        if(key==='joy'){ const c=div('obtn',w); c.textContent='MAP JOYSTICK / D-PAD'; c.onclick=ev=>{ ev.stopPropagation(); joySetup(); }; return {r,c,key}; }
         if(key==='rap'){ const c=div('obtn',w); const paint=()=>{ c.textContent=RAP.on?'✓ EVERYTHING UNLOCKED':'LOAD DLC.RAP FILE'; c.classList.toggle('ohot',RAP.on); }; paint();
           const fi=document.createElement('input'); fi.type='file'; fi.accept='.rap,.RAP,*/*'; fi.style.display='none'; w.appendChild(fi);
           fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; f.text().then(t=>{ if(RAP.use(t,'loaded')){ sfx('tigerlogo1',1); flashScreen('#ffd04090'); toast('🔓 DLC.RAP accepted — EVERYTHING UNLOCKED'); } else { sfx('tigerclaw',.6,.6); toast('✗ That is not a valid DLC.RAP file'); } paint(); show(); }); fi.value=''; };
@@ -2019,7 +2081,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
         else if(e.bar){ const n=Math.round(VOL[e.key]*10); [...e.bar.children].forEach((c,j)=>c.classList.toggle('f',j<n)); e.v.textContent=n*10+'%'; }
         else if(CH[e.key]) e.c.textContent=CH[e.key][SET[e.key]]; });
       const k=els[sel]&&els[sel].key;
-      dtxt.innerHTML=k==='rap'?(RAP.on?'🔓 <b style="color:#ffd040">DLC.RAP is active</b> — every DLC beast and stage, Create a Beast, every costume, the boss, max skills and Ultra Beast are unlocked.':'Put <b>DLC.RAP</b> in the game folder next to index.html, or load it here.<small>It unlocks everything in the game.</small>'):k==='pad1'||k==='pad2'?padWho(k):k==='pad'?padTxt():k==='upd'?'You have version <b style="color:#ffd040">v'+GAME_VERSION+'</b>. Check GitHub for a newer one.':k==='fps'?DESC.fps+'<small style="color:'+(fpsCap()>MON_HZ*1.03?'#ff8a6a':'')+'">Your monitor: '+MON_HZ+' Hz</small>':(DESC[k]||'');
+      dtxt.innerHTML=k==='joy'?'Choose what moves your beast (sticks / D-pad), the stick dead zone, flip up/down, or teach it each direction by pushing it.<small>Great for arcade sticks and unusual controllers. Saved for each controller.</small>':k==='rap'?(RAP.on?'🔓 <b style="color:#ffd040">DLC.RAP is active</b> — every DLC beast and stage, Create a Beast, every costume, the boss, max skills and Ultra Beast are unlocked.':'Put <b>DLC.RAP</b> in the game folder next to index.html, or load it here.<small>It unlocks everything in the game.</small>'):k==='pad1'||k==='pad2'?padWho(k):k==='pad'?padTxt():k==='upd'?'You have version <b style="color:#ffd040">v'+GAME_VERSION+'</b>. Check GitHub for a newer one.':k==='fps'?DESC.fps+'<small style="color:'+(fpsCap()>MON_HZ*1.03?'#ff8a6a':'')+'">Your monitor: '+MON_HZ+' Hz</small>':(DESC[k]||'');
       notes.style.display=k==='upd'&&notes.textContent?'':'none'; }
     const hzT=setInterval(()=>{ if(!box.isConnected) clearInterval(hzT); else show(); },1000);
     const close=()=>{ box.remove(); opts=null; controls=true; saveVol(); };
@@ -2027,7 +2089,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     opts=(k,nav)=>{ if(k==='q'||k==='e'||k==='tab'){ setTab(tab+(k==='q'?-1:1)); return; }
       if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+els.length)%els.length; show(); sfx('tigerclaw',.2,1.4); }
       else if(nav==='left'||nav==='right'){ const e=els[sel]; if(e.bar){ VOL[e.key]=clamp(Math.round(VOL[e.key]*10+(nav==='right'?1:-1))/10,0,1); saveVol(); show(); sfx('tigerclaw',.4); } else if(e.key==='fs') toggleFS(); else if(CH[e.key]) change(e.key,nav==='right'?1:-1); }
-      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
+      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='joy') joySetup(); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
       else if(nav==='ok'&&CH[els[sel].key]) change(els[sel].key,1); else if(nav==='back') close(); };
     build(); show();
   }
