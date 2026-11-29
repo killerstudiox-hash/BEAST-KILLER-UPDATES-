@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.13', GAME_NOTES='Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.14', GAME_NOTES='New ONLINE LOBBY: see everyone in it and challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -2575,7 +2575,7 @@ function sceneBeastHub(){ try{ PRES.set('menu'); }catch(e){}
     rankBadge(v.r,c,v.c<0?'No ranked fights yet':`Best: ${NAMES[v.c]} · ${v.w} W / ${v.l} L`); const bar=div('rbar',c), f=document.createElement('i'); bar.appendChild(f); f.style.width=(v.p/rankNeed(v.r)*100)+'%'; return c; };
   let cOff=card('ghost','BEST OFFLINE RANK (GHOST)'), cOn=card('online','BEST ONLINE RANK');
   CLOUD.pullRank().then(()=>{ if(scene!==S) return; const n=card('online','BEST ONLINE RANK'); cards.replaceChild(n,cOn); cOn=n; });
-  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Claude players: friends · chat · voice (published page only)','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['LEADERBOARD','Top online ranks · updates live','lb'],['BACK','','back']];
+  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Everyone in the lobby · challenge anybody','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['LEADERBOARD','Top online ranks · updates live','lb'],['BACK','','back']];
   let sel=0; const els=items.map(([t,d,k],i)=>{ const e=div('ritem',box); e.textContent=t; const it=document.createElement('i'); it.textContent=d; e.appendChild(it); e.onclick=()=>{ sel=i; show(); go(); }; e.onmouseenter=()=>{ sel=i; show(); }; return e; });
   const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel));
   let busy=false; const go=()=>{ if(busy) return; const k=items[sel][2]; sfx('tigerlogo',.7); busy=true;
@@ -2662,6 +2662,80 @@ function openWho(){ if(document.querySelector('.whobox')) return; PRES.start();
   const kd=e=>{ const k=e.key.toLowerCase(); if(k==='escape'||k==='y'||k==='o'||k==='backspace'){ e.stopImmediatePropagation(); e.preventDefault(); close(); } };
   addEventListener('keydown',kd,true); box.onclick=e=>e.stopPropagation(); setTimeout(()=>stage.addEventListener('click',close,{once:true}),0);
   const ws=scene; if(ws&&ws.onKey){ const ok=ws.onKey; ws.onKey=(k,nav)=>{ if(box.isConnected){ if(nav==='back'||k==='y') close(); return; } ws.onKey=ok; ok(k,nav); }; } }
+// ---------------------------------------------------------------- ONLINE LOBBY (no Claude needed)
+// everyone in the lobby is listed live; challenge anybody -> they accept -> the two games connect player-to-player
+async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){}
+  const S=clearScene(); playMusic('jungleselect',.45); p2pCss();
+  const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.35) hue-rotate(200deg) saturate(1.3)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'120,180,255'); div('vignette');
+  const box=div('p2p'); Object.assign(box.style,{left:'170px',top:'36px',width:'940px',height:'650px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
+  const h=document.createElement('h2'); h.textContent='🌐 ONLINE LOBBY'; box.appendChild(h);
+  const me=loadRank('online',p1), myName=()=>PROFILE.name||'Player';
+  const sub=div('sub',box); sub.textContent=`You: ${myName()} · ${dispName(p1,myOnlineCos(p1))}${NETTEAM?' & '+NAMES[NETTEAM[1]]+' (TAG TEAM)':''} · ${RANKS[me.r][0]}  —  pick anyone and press J to challenge them`;
+  const list=div('',box); list.style.cssText='flex:1;overflow:hidden;display:flex;flex-direction:column;gap:7px;margin:8px 0';
+  const st=div('st',box); st.style.minHeight='24px';
+  const help=div('sub',box); help.style.cssText='text-align:center;opacity:.75'; help.textContent=isTouch?'Tap a player to challenge them':'W / S choose  ·  J challenge  ·  Esc leave the lobby';
+  const pid=PRES.id(), myBus='lob-'+pid; let B=null, alive=true, sel=0, peers={}, busy=false, out=null, inv=null, hb=null, cur=null;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const info=()=>({n:myName(),c:p1,r:me.r,tg:NETTEAM?1:0,busy,t:Date.now(),v:NET_VER});
+  const announce=()=>{ if(B) B.pub('lobby/'+pid,JSON.stringify(info()),true); };
+  const L=()=>{ const now=Date.now(); return Object.entries(peers).filter(([id,v])=>id!==pid&&now-v.seen<30000&&now-v.t<300000&&v.v===NET_VER).map(([id,v])=>({id,...v})).sort((a,b)=>(a.busy-b.busy)||(b.r-a.r)); };
+  function draw(){ if(!alive) return; const P=L(); list.innerHTML='';
+    if(!B){ const e=div('sub',list); e.style.cssText='margin:auto;font-size:18px'; e.textContent='Connecting to the lobby…'; return; }
+    if(!P.length){ const e=div('sub',list); e.style.cssText='margin:auto;text-align:center;font-size:18px;line-height:1.6'; e.innerHTML='Nobody else is in the lobby right now.<br><small style="opacity:.7">Stay here — anyone who joins shows up instantly. You can also try RANKED ONLINE.</small>'; return; }
+    sel=clamp(sel,0,P.length-1);
+    P.slice(0,8).forEach((x,i)=>{ const r=div('btn',list); r.classList.toggle('on',i===sel); Object.assign(r.style,{display:'flex',alignItems:'center',gap:'12px',textAlign:'left',padding:'8px 14px',margin:0,width:'100%',boxSizing:'border-box',letterSpacing:'0',opacity:x.busy?.55:1});
+      const im=document.createElement('img'); im.src=IMG(SEL_HEAD[x.c]); im.style.cssText=`width:42px;height:42px;border-radius:50%;border:2px solid ${COLOR[x.c]};flex:0 0 auto`; r.appendChild(im);
+      const t=div('',r); t.style.cssText='flex:1;min-width:0'; t.innerHTML=`<div style="font:900 17px Arial;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.n)}</div><div style="font:bold 12px Arial;opacity:.75">${NAMES[x.c]}${x.tg?' · TAG TEAM':''} · ${RANKS[x.r][0]}</div>`;
+      const s2=div('',r); s2.style.cssText=`font:bold 14px Arial;white-space:nowrap;color:${x.busy?'#ffb060':'#6ee07a'}`; s2.textContent=x.busy?'● in a match':'● ready to fight';
+      r.onclick=e=>{ e.stopPropagation(); if(sel===i) challenge(); else { sel=i; draw(); } }; });
+    if(P.length>8){ const m=div('sub',list); m.style.textAlign='center'; m.textContent='+ '+(P.length-8)+' more'; } }
+  const leave=()=>{ if(!alive) return; alive=false; clearInterval(hb); try{ cur&&cur.cancel&&cur.cancel(); }catch(e){} if(B){ try{ B.pub('lobby/'+pid,'',true); }catch(e){} setTimeout(()=>{ try{ B.close(); }catch(e){} },300); } };
+  const startFight=(R,isHost)=>{ if(!alive) return; busy=true; announce(); st.textContent='CONNECTED! Starting the match…'; P2P.fromLobby=true;
+    clearInterval(hb); setTimeout(()=>{ try{ B&&B.pub('lobby/'+pid,'',true); B&&B.close(); }catch(e){} },1500); alive=false;
+    p2pHello(R,isHost,p1,true,m=>{ wipe(()=>sceneLobby(p1)); toast(m||'The match could not start'); },(on,oc)=>{ sfx('tigerlogo'); flashScreen('#4aa8ff88'); st.textContent='MATCH!  vs '+on+' · '+NAMES[oc]; }); };
+  // you challenge someone: open a private room, send them its code
+  async function challenge(){ const x=L()[sel]; if(!x||!B||out||inv) return; if(x.busy){ toast(x.n+' is in a match — try again soon'); return; }
+    const code=P2P.newCode(); busy=true; announce(); out={to:x.id,code}; st.textContent=`Challenging ${x.n}…  (waiting for them to accept · Esc cancel)`; sfx('tigerclaw',.5,1.2);
+    try{ cur=await P2P.host(code,null,R=>{ out=null; startFight(R,true); },()=>{}); }catch(e){ out=null; busy=false; announce(); st.textContent='Could not open a connection — try again.'; return; }
+    B.send('lob-'+x.id,'CHAL',{n:myName(),c:p1,r:me.r,tg:NETTEAM?1:0,code});
+    out.timer=setTimeout(()=>{ if(out&&out.code===code) cancelOut(x.n+' didn’t answer.'); },25000); }
+  function cancelOut(msg){ if(!out) return; clearTimeout(out.timer); try{ B.send('lob-'+out.to,'CANCEL',{code:out.code}); }catch(e){} try{ cur&&cur.cancel&&cur.cancel(); }catch(e){} cur=null; out=null; busy=false; announce(); st.textContent=msg||''; }
+  // someone challenges you
+  function invited(m){ const p=m.payload||{}; if(!/^[A-Z2-9]{5}$/.test(p.code||'')) return; const from=String(m.src||'').replace(/^lob-/,'');
+    if(busy||inv||out){ B.send(m.src,'DECLINE',{code:p.code,why:'busy'}); return; }
+    const nm=String(p.n||'Player').replace(/[<>]/g,'').slice(0,16), c=OKB(p.c), r=clamp(p.r|0,0,19); inv={from,src:m.src,code:p.code};
+    if(!!p.tg!==!!NETTEAM) toast(p.tg?'They picked TAG TEAM — the match will be 1 VS 1':'They picked 1 VS 1 — the match will be 1 VS 1');
+    const pop=div('',stage); inv.pop=pop; Object.assign(pop.style,{position:'absolute',left:'340px',top:'230px',width:'600px',padding:'22px',boxSizing:'border-box',zIndex:90,borderRadius:'16px',textAlign:'center',
+      background:'linear-gradient(180deg,#1c2a3c,#0a0f16)',border:'3px solid #4aa8ff',boxShadow:'0 0 0 2000px rgba(0,0,0,.5),0 0 40px rgba(74,168,255,.6)',font:'bold 16px Arial',color:'#fff'});
+    pop.innerHTML=`<div style="font:italic 900 30px 'Arial Black',Impact,sans-serif;color:#ffd040;text-shadow:2px 2px 0 #000">⚔ CHALLENGE!</div>
+      <img src="${IMG(SEL_HEAD[c])}" style="width:84px;height:84px;border-radius:50%;border:3px solid ${COLOR[c]};margin:12px 0"><div style="font:900 22px Arial">${esc(nm)}</div>
+      <div style="opacity:.8;margin:4px 0 16px">${NAMES[c]} · ${RANKS[r][0]} wants to fight you</div>
+      <div style="display:flex;gap:14px;justify-content:center"><div data-a="1" style="cursor:pointer;padding:10px 22px;border-radius:10px;background:linear-gradient(180deg,#6ee07a,#2fa040);color:#062a0a;font:900 16px Arial">ACCEPT (J)</div><div data-a="0" style="cursor:pointer;padding:10px 22px;border-radius:10px;border:2px solid #aaa;color:#ddd;font:900 16px Arial">DECLINE (Esc)</div></div>`;
+    pop.querySelectorAll('[data-a]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); answer(b.dataset.a==='1'); }); sfx('tigerlogo',.7); flashScreen('#4aa8ff66');
+    inv.timer=setTimeout(()=>answer(false),20000); }
+  async function answer(yes){ if(!inv) return; const v=inv; inv=null; clearTimeout(v.timer); v.pop.remove();
+    if(!yes){ B.send(v.src,'DECLINE',{code:v.code}); st.textContent=''; return; }
+    busy=true; announce(); st.textContent='Accepted! Connecting…'; B.send(v.src,'ACCEPT',{code:v.code});
+    try{ cur=await P2P.join(v.code,R=>startFight(R,false),x=>{ st.textContent=x; },m=>{ busy=false; announce(); st.textContent='Could not connect: '+m; }); }catch(e){ busy=false; announce(); st.textContent='Could not connect — try again.'; } }
+  function onMsg(m){ if(!alive||!m||!m.type) return;
+    if(m.type==='CHAL') invited(m);
+    else if(m.type==='DECLINE'&&out&&m.payload&&m.payload.code===out.code){ const x=peers[out.to]; cancelOut((x?x.n:'They')+(m.payload.why==='busy'?' is busy right now.':' declined.')); }
+    else if(m.type==='ACCEPT'&&out&&m.payload&&m.payload.code===out.code){ clearTimeout(out.timer); st.textContent='They accepted! Connecting…'; }
+    else if(m.type==='CANCEL'&&inv&&m.payload&&m.payload.code===inv.code){ clearTimeout(inv.timer); inv.pop.remove(); inv=null; st.textContent='The challenge was cancelled.'; } }
+  draw();
+  try{ B=await P2P.bus(myBus,'lobby/'+pid,(m)=>onMsg(m)); }catch(e){ if(scene===S){ list.innerHTML=''; const e2=div('sub',list); e2.style.cssText='margin:auto;font-size:18px'; e2.textContent='Can’t reach the online servers right now (offline or blocked). Esc — back'; } }
+  if(B&&scene===S&&alive){ B.onTopic=(rel,txt)=>{ if(!rel.startsWith('lobby/')) return; const id=rel.slice(6); if(!/^p[a-z0-9]{6,14}$/.test(id)) return; if(!txt){ delete peers[id]; return; }
+      try{ const v=JSON.parse(txt); peers[id]={n:String(v.n||'Player').replace(/[<>]/g,'').slice(0,16),c:OKB(v.c),r:clamp(v.r|0,0,19),tg:v.tg?1:0,busy:v.busy?1:0,t:+v.t||0,v:v.v,seen:Date.now()}; }catch(e){} };
+    B.sub('lobby/+'); announce(); hb=setInterval(()=>{ if(!alive) return clearInterval(hb); announce(); },10000); }
+  else if(B){ try{ B.close(); }catch(e){} }
+  const dr=every(700,()=>{ if(scene!==S){ clearInterval(dr); leave(); return; } draw(); });
+  S.onKey=(k,nav)=>{ if(inv){ if(nav==='ok'||k==='j') answer(true); else if(nav==='back'||k==='k') answer(false); return; }
+    if(nav==='back'){ if(out){ cancelOut('Challenge cancelled.'); return; } leave(); wipe(()=>sceneBeastHub()); return; }
+    if(out) return;
+    const n=L().length; if(nav==='up'&&n){ sel=(sel-1+n)%n; draw(); sfx('tigerclaw',.2,1.4); } else if(nav==='down'&&n){ sel=(sel+1)%n; draw(); sfx('tigerclaw',.2,1.4); }
+    else if(nav==='ok'||k==='j') challenge(); };
+  addEventListener('pagehide',leave,{once:true});
+}
 // live matchmaking: searching players share presence in the lobby; the two lowest peer labels pair up and get their own room
 const NET_VER=3;
 async function sceneMatch(p1){
@@ -2889,7 +2963,7 @@ function askName(done){ const m=div('lmodal'); m.style.zIndex=50; const b=docume
   const h=div('',m); h.textContent='Shown next to your rank · Enter = save · Esc = cancel'; h.style.cssText='font:bold 13px Arial,sans-serif;opacity:.8;margin-top:8px';
   setTimeout(()=>ip.focus(),30); let shut=false; const close=()=>{ if(shut) return; shut=true; m.remove(); done&&done(); };
   ip.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'){ if(PROFILE.setName(ip.value)) toast('Your name is now '+PROFILE.name); close(); } else if(e.key==='Escape') close(); }; m.onclick=e=>e.stopPropagation(); }
-function p2pHello(R,isHost,myC,friendly,onFail,onInfo){ const stage0=pick(STAGE_IDS.filter(x=>x!==BOSS)), myR=loadRank('online',myC).r, myCos=myOnlineCos(myC), mySpec=cusSpec(myC,myCos);
+function p2pHello(R,isHost,myC,friendly,onFail,onInfo){ const fromLobby=!!P2P.fromLobby; P2P.fromLobby=false; const stage0=pick(STAGE_IDS.filter(x=>x!==BOSS)), myR=loadRank('online',myC).r, myCos=myOnlineCos(myC), mySpec=cusSpec(myC,myCos);
   R.presence({hi:{c:myC,tm:okTeam(NETTEAM)&&NETTEAM[0]===myC?NETTEAM:null,st:stage0,n:PROFILE.name||'Player',v:NET_VER,r:myR,co:mySpec?0:myCos,cus:mySpec?{...mySpec,slot:undefined,delAsk:undefined}:null}}); let w=0;
   const iv=setInterval(()=>{ w+=100; const op=R.peers().find(p=>!p.sameTab), H=op&&op.presence&&op.presence.hi;
     if(R.closed||w>15000){ clearInterval(iv); R.leave(); onFail('The connection dropped — searching again.'); return; } if(!H) return; clearInterval(iv);
@@ -2897,7 +2971,7 @@ function p2pHello(R,isHost,myC,friendly,onFail,onInfo){ const stage0=pick(STAGE_
     const oc=OKB(H.c), stg=isHost?stage0:(STAGE_IDS.includes(H.st)&&H.st!==BOSS?H.st:0), or=clamp(H.r|0,0,19);
     let oCus=H.cus?cusClean(H.cus):null; if(oCus&&oCus.base!==oc) oCus=null; const oCos=oCus?0:(COSTUMES.vis(oc,H.co|0)?H.co|0:0), on=cleanName(H.n)||'Rival';
     onInfo&&onInfo(on,oc,or,oCus);
-    setTimeout(()=>{ stopMusic(); const TT=netTeams(isHost,{tm:H.tm&&okTeam(H.tm)&&okTeam(H.tm)[0]===oc?H.tm:null}); wipe(()=>sceneVS({mode:'online',p1:isHost?myC:oc,p2:isHost?oc:myC,...TT,stage:stg,net:{room:R,host:isHost,side:isHost?0:1,oppRank:or,oppName:on,friendly,p2p:true,mn:1,myC,myCos,oppCos:oCos,oppCus:oCus}})); },2000); },100); }
+    setTimeout(()=>{ stopMusic(); const TT=netTeams(isHost,{tm:H.tm&&okTeam(H.tm)&&okTeam(H.tm)[0]===oc?H.tm:null}); wipe(()=>sceneVS({mode:'online',p1:isHost?myC:oc,p2:isHost?oc:myC,...TT,stage:stg,net:{room:R,host:isHost,side:isHost?0:1,oppRank:or,oppName:on,friendly,p2p:true,mn:1,myC,myCos,oppCos:oCos,oppCus:oCus,lobby:fromLobby}})); },2000); },100); }
 const RANKQ={on:false,found:false,status:'',count:0,
   async start(c){ this.stop(); const tok=this.tok=Math.random(); Object.assign(this,{on:true,c,r:loadRank('online',c).r,me:'q'+Math.random().toString(36).slice(2,10),found:false,busy:false,bad:{},q:{},count:0,err:false,status:'Connecting to the match servers…'});
     let B; try{ B=await P2P.bus(null,'rank/q/'+this.me,null); }catch(e){ if(this.tok===tok){ this.status='Could not reach any match server from this PC (a firewall, or the page blocks it). Try the downloaded game copy or another network.'; this.err=true; } return; }
@@ -3076,7 +3150,7 @@ const VOICE={on:false,mode:null,muted:false,room:null,ctx:null,stream:null,proc:
   paint(){ this.chips=this.chips.filter(x=>x.isConnected); for(const c of this.chips){ c.classList.toggle('off',!this.on); c.classList.toggle('talk',!!this.talking||this.listening);
     c.textContent=!this.on?'🎤 Voice off · V':this.mode==='mic'?(this.muted?'🔇 Muted · V':'🎤 Voice on'+(this.talking?' · talking':'')):this.mode==='dict'?(this.listening?'🎙 Listening… V to send':'🎙 V: voice message'):'🎤 Starting…'; } } };
 
-async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){}
+async function sceneLobbyClaude(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); }catch(e){}
   const S=clearScene(); playMusic('jungleselect',.35);
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.32) saturate(1.3)'; const fx=new FX(stage); fx.embers(30,{x:0,y:100,w:1280,h:620},'255,90,60'); div('vignette');
   const t=text('ONLINE LOBBY',0,26,1280,60,52,'#ff3a2a'); t.style.textShadow='4px 4px 0 #000,0 0 20px #f00';
@@ -4124,7 +4198,7 @@ function sceneFight(o){
     if(online&&NT.p2p&&NT.friendly){ netGone=true; NHOLD.forEach(k=>held.delete(k)); announce(forfeit?'YOU QUIT':youWin?'YOU WIN!':'YOU LOSE',130,0,150); const RM=NT.room, myC2=NT.myC??myC;
       if(forfeit){ RM.leave(); } let want=false, gone=false;
       const t=text(forfeit?'Esc / J — back':'J — REMATCH   ·   Esc — leave',0,560,1280,40,24,'#fff'); t.style.textShadow='2px 2px 0 #000';
-      const leave=()=>{ if(gone) return; gone=true; RM.leave(); stopMusic(); wipe(()=>sceneP2P(myC2)); };
+      const leave=()=>{ if(gone) return; gone=true; RM.leave(); stopMusic(); wipe(()=>NT.lobby?sceneLobby(myC2):sceneP2P(myC2)); };
       const iv=every(150,()=>{ if(gone||forfeit) return; const op=RM.peers().find(p=>!p.sameTab); if(RM.closed||!op){ t.textContent='Your rival left · Esc / J — back'; forfeit=true; return; }
         if(want&&op.presence&&op.presence.rm===NT.mn){ gone=true; const nn={...NT,mn:NT.mn+1};      /* keep our 'rm' up: the rival may still be checking it */ wipe(()=>sceneVS({mode:'online',p1:o.p1,p2:o.p2,team1:o.team1,team2:o.team2,stage:o.stage,net:nn})); }
         else if(!want&&op.presence&&op.presence.rm===NT.mn) t.textContent='Your rival wants a REMATCH! · J — accept   ·   Esc — leave'; });
