@@ -295,7 +295,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.16', GAME_NOTES='DLC.RAP support (unlock file) · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.17', GAME_NOTES='PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -2540,11 +2540,26 @@ addEventListener('keydown',e=>{ if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagN
 function applyRank(v,win,oppR){ const old={...v}, d=oppR-v.r; let delta;
   if(win){ v.w++; v.streak=v.streak>0?v.streak+1:1; delta=clamp(28+d*6,10,60)+Math.min(10,(v.streak-1)*2); }
   else { v.l++; v.streak=v.streak<0?v.streak-1:-1; delta=v.r<4?0:-clamp(22-d*5,6,40); }      // the first 4 ranks never lose points
-  v.p+=delta; let ev=null;
-  if(v.r<19&&v.p>=rankNeed(v.r)){ v.p-=rankNeed(v.r); v.r++; v.p=Math.min(v.p,rankNeed(v.r)-1); ev='up'; }
-  else if(v.p<0){ if(v.r>=4){ v.r--; v.p=Math.round(rankNeed(v.r)*.6); ev='down'; } else v.p=0; }
+  let ev=null, series=null;
+  if(v.promo){ v.promo=false;                                                       // this WAS a promotion match
+    if(win){ v.r++; v.p=clamp(Math.round(delta*.5),0,rankNeed(v.r)-1); ev='up'; }
+    else { v.p=Math.round(rankNeed(v.r)*.7); series='promoFail'; }
+    return {old,ev,delta:v.r!==old.r?delta:v.p-old.p,series}; }
+  if(v.demo){ v.demo=false;                                                         // this WAS a demotion match
+    if(!win){ v.r--; v.p=Math.round(rankNeed(v.r)*.6); ev='down'; }
+    else { v.p=Math.max(0,delta); series='demoSaved'; }
+    return {old,ev,delta:v.r!==old.r?delta:v.p-old.p,series}; }
+  v.p+=delta;
+  if(v.r<19&&v.p>=rankNeed(v.r)){ v.p=rankNeed(v.r); v.promo=true; series='promo'; }  // next match decides the promotion
+  else if(v.p<0){ if(v.r>=4){ v.p=0; v.demo=true; series='demo'; } else v.p=0; }      // next loss demotes (the first 4 ranks never drop)
   if(v.r>=19) v.p=clamp(v.p,0,rankNeed(19));
-  return {old,ev,delta}; }
+  return {old,ev,delta:v.p-old.p,series}; }
+const seriesOf=v=>v&&v.promo?'promo':v&&v.demo?'demo':null;
+function seriesTag(kind,r,parent,x,y,w,size){ if(!kind) return null; const t=div('',parent); const up=kind==='promo';
+  Object.assign(t.style,{position:'absolute',left:x+'px',top:y+'px',width:w+'px',textAlign:'center',zIndex:30,font:`italic 900 ${size||22}px 'Arial Black',Impact,sans-serif`,letterSpacing:'2px',
+    color:up?'#ffe066':'#ff6a5a',textShadow:'3px 3px 0 #000,0 0 16px '+(up?'rgba(255,210,60,.8)':'rgba(255,60,40,.8)'),animation:'serPulse 1.1s ease-in-out infinite',pointerEvents:'none'}); t.className='serTag';
+  t.textContent=up?`⬆ PROMOTION MATCH — WIN TO REACH ${RANKS[Math.min(19,r+1)][0].toUpperCase()}`:`⚠ DEMOTION MATCH — LOSE AND DROP TO ${RANKS[Math.max(0,r-1)][0].toUpperCase()}`;
+  if(!document.getElementById('serCss')){ const st=document.createElement('style'); st.id='serCss'; st.textContent='@keyframes serPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.75;transform:scale(1.04)}}'; document.head.appendChild(st); } return t; }
 function rankBadge(r,parent,extra){ r=clamp(r|0,0,19); const b=div('rbadge',parent); b.style.setProperty('--c',RANKS[r][1]);
   const em=div('em',b); em.textContent=ROMAN[r]; const t=div('',b); const n=document.createElement('b'); n.textContent=RANKS[r][0]; t.appendChild(n);
   const sp=document.createElement('span'); sp.textContent=extra||('Rank '+(r+1)+' / 20'); t.appendChild(sp); return b; }
@@ -2589,11 +2604,11 @@ function sceneBeastHub(){ try{ PRES.set('menu'); }catch(e){}
     rankBadge(v.r,c,v.c<0?'No ranked fights yet':`Best: ${NAMES[v.c]} · ${v.w} W / ${v.l} L`); const bar=div('rbar',c), f=document.createElement('i'); bar.appendChild(f); f.style.width=(v.p/rankNeed(v.r)*100)+'%'; return c; };
   let cOff=card('ghost','BEST OFFLINE RANK (GHOST)'), cOn=card('online','BEST ONLINE RANK');
   CLOUD.pullRank().then(()=>{ if(scene!==S) return; const n=card('online','BEST ONLINE RANK'); cards.replaceChild(n,cOn); cOn=n; });
-  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Everyone in the lobby · challenge anybody','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['LEADERBOARD','Top online ranks · updates live','lb'],['BACK','','back']];
+  const items=[['GHOST MODE','A new CPU rival every fight · raises your offline rank','ghost'],['RANKED ONLINE','Auto-match vs real players · practice while you wait','rankq'],['ONLINE LOBBY','Everyone in the lobby · challenge anybody','online'],['ROOM CODE MATCH','Open rooms list · or play a friend with a code','p2p'],['ONLINE SKILLS','Damage · Speed · Health · Defense · Smartest · Beastness — earned in ranked','osk'],['LEADERBOARD','Top online ranks · updates live','lb'],['BACK','','back']];
   let sel=0; const els=items.map(([t,d,k],i)=>{ const e=div('ritem',box); e.textContent=t; const it=document.createElement('i'); it.textContent=d; e.appendChild(it); e.onclick=()=>{ sel=i; show(); go(); }; e.onmouseenter=()=>{ sel=i; show(); }; return e; });
   const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel));
   let busy=false; const go=()=>{ if(busy) return; const k=items[sel][2]; sfx('tigerlogo',.7); busy=true;
-    if(k==='back') wipe(()=>{ stopMusic(); sceneMenu(true); }); else if(k==='lb') wipe(()=>sceneLeaderboard()); else wipe(()=>sceneSelect(k)); };
+    if(k==='back') wipe(()=>{ stopMusic(); sceneMenu(true); }); else if(k==='lb') wipe(()=>sceneLeaderboard()); else if(k==='osk') wipe(()=>sceneOSkills()); else wipe(()=>sceneSelect(k)); };
   S.onKey=(k,nav)=>{ if(nav==='left'||nav==='right'||k==='q'||k==='e'){ flipFmt(); return; } if(nav==='up'){ sel=(sel+items.length-1)%items.length; show(); sfx('tigerclaw',.2); } else if(nav==='down'){ sel=(sel+1)%items.length; show(); sfx('tigerclaw',.2); } else if(nav==='ok') go(); else if(nav==='back'){ sel=items.length-1; go(); } };
   S.frame=dt=>{ fx.step(dt*60); fx.draw(); }; show();
 }
@@ -2626,6 +2641,59 @@ async function sceneLeaderboard(){
   }catch(e){ clearTimeout(tm); msg.textContent='The leaderboard can’t be reached right now. Esc — back'; }
 }
 
+// ---------------------------------------------------------------- ONLINE SKILLS: earned only by playing RANKED ONLINE (never bought, never unlocked by DLC.RAP)
+// 6 stats, used in every online match. Points come from ranked wins (+1) and rank-ups (+2); your online rank caps every stat
+// and adds its own bonus. The rival's game checks your stats against your rank, so edited saves don't help.
+const OSK={ KEYS:[['dmg','DAMAGE','+1.5% damage per level'],['spd','SPEED','+1% move speed per level'],['hp','HEALTH','takes 2% less damage per level (more life)'],
+    ['def','DEFENSE','-1% damage taken per level'],['smt','SMARTEST','-1.5% hitstun per level (recover faster)'],['bst','BEASTNESS','+4% Beast meter gain per level']], MAX:10,
+  S:{sp:0,lv:{}},
+  sig(o){ const t=JSON.stringify([o.sp|0,...this.KEYS.map(([k])=>o.lv[k]|0)])+'|bk-osk|claws'; let x=0x811c9dc5; for(let i=0;i<t.length;i++){ x^=t.charCodeAt(i); x=Math.imul(x,0x01000193)>>>0; } return x.toString(36); },
+  load(){ try{ const o=JSON.parse(localStorage.getItem('bk_osk')||'null'); if(o&&o.lv&&o.sg===this.sig(o)){ this.S={sp:clamp(o.sp|0,0,9999),lv:{}}; this.KEYS.forEach(([k])=>this.S.lv[k]=clamp(o.lv[k]|0,0,this.MAX)); return; }
+      if(o) this.tampered=true; }catch(e){} this.S={sp:0,lv:{}}; this.KEYS.forEach(([k])=>this.S.lv[k]=0); },
+  save(){ const o={sp:this.S.sp,lv:this.S.lv}; o.sg=this.sig(o); try{ localStorage.setItem('bk_osk',JSON.stringify(o)); }catch(e){} },
+  rank(){ return clamp(bestRank('online').r|0,0,19); },
+  cap(r){ return Math.min(this.MAX,2+Math.floor(clamp(r|0,0,19)/2)); },          // Cub = 2 … rank 16+ = 10
+  spent(){ return this.KEYS.reduce((a,[k])=>a+(this.S.lv[k]|0),0); },
+  free(){ return Math.max(0,this.S.sp-this.spent()); },
+  earn(win,rankUp){ const n=(win?1:0)+(rankUp?2:0); if(n){ this.S.sp+=n; this.save(); } return n; },
+  lose(n){ const was=this.S.sp; this.S.sp=Math.max(0,this.S.sp-n); this.dropped=0;
+    while(this.spent()>this.S.sp){ const k=this.KEYS.map(([k])=>k).sort((a,b)=>(this.S.lv[b]|0)-(this.S.lv[a]|0))[0]; this.S.lv[k]--; this.dropped++; }   // take levels from your highest skill
+    this.save(); return was-this.S.sp; },
+  // what goes over the network, and what the rival accepts: every level clamped to the rank cap
+  mine(){ const r=this.rank(); return {r,lv:this.KEYS.map(([k])=>Math.min(this.S.lv[k]|0,this.cap(r)))}; },
+  clampIn(x){ if(!x||!Array.isArray(x.lv)) return {r:0,lv:[0,0,0,0,0,0]}; const r=clamp(x.r|0,0,19), c=this.cap(r); let lv=x.lv.slice(0,6).map(v=>clamp(v|0,0,c));
+    const most=4+r*3; let tot=lv.reduce((a,b)=>a+b,0); while(tot>most){ const i=lv.indexOf(Math.max(...lv)); lv[i]--; tot--; } return {r,lv}; },     // can't have more points than that rank could earn
+  // turn levels + rank into fight multipliers
+  mult(x){ const [d,s,h,df,sm,b]=x.lv, r=x.r; return {skD:1+d*.015+r*.004, skS:1+s*.01, skR:(1-df*.01)/(1+h*.02)*(1-r*.003), skT:1-sm*.015, skM:1+b*.04}; } };
+OSK.load();
+function sceneOSkills(){
+  const S=clearScene(); playMusic('jungleselect',.4); const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.3) hue-rotate(250deg) saturate(1.4)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'190,120,255'); div('vignette');
+  const box=div('opts'); box.classList.add('big'); Object.assign(box.style,{left:'210px',top:'34px',width:'860px',height:'652px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
+  const h=document.createElement('h2'); h.textContent='⚡ ONLINE SKILLS'; box.appendChild(h);
+  const sub=div('ohint',box); sub.style.cssText='text-align:center;font-size:14px;color:#cbb994;margin:-4px 0 10px;line-height:1.5';
+  const rows=div('',box); rows.style.cssText='display:flex;flex-direction:column;gap:8px';
+  const foot=div('',box); foot.style.cssText='margin-top:auto;text-align:center;font:bold 13px Arial;color:#9a8c70;line-height:1.6';
+  let sel=0;
+  function draw(){ const r=OSK.rank(), cap=OSK.cap(r), free=OSK.free(), M=OSK.mult(OSK.mine());
+    sub.innerHTML=`Used in every ONLINE match (ranked, rooms, lobby). Earn points in <b style="color:#ff7a5a">RANKED ONLINE</b>: +1 per win, +2 per rank-up.<br>Your online rank <b style="color:${RANKS[r][1]}">${RANKS[r][0]}</b> lets each skill go up to <b style="color:#ffd040">LV ${cap}</b> and adds a rank bonus — <b>points to spend: <span style="color:#6ee07a;font-size:17px">${free}</span></b>`;
+    rows.innerHTML='';
+    OSK.KEYS.forEach(([k,n,d],i)=>{ const lv=OSK.S.lv[k]|0, r2=div('orow',rows); Object.assign(r2.style,{height:'58px',margin:0,padding:'0 16px',gap:'14px',display:'flex',alignItems:'center',borderRadius:'12px',cursor:'pointer',
+        background:i===sel?'linear-gradient(90deg,rgba(190,120,255,.22),rgba(120,60,255,.06))':'rgba(255,255,255,.045)',border:'2px solid '+(i===sel?'#b47aff':'rgba(255,255,255,.06)'),opacity:i===sel?1:.85});
+      const b=document.createElement('b'); b.textContent=n; b.style.cssText='width:150px;letter-spacing:1px'; r2.appendChild(b);
+      const bar=div('',r2); bar.style.cssText='display:flex;gap:4px;flex:0 0 auto'; for(let q=0;q<OSK.MAX;q++){ const c=div('',bar); c.style.cssText=`width:22px;height:18px;border-radius:4px;background:${q<lv?'linear-gradient(180deg,#d6a8ff,#8a3aff)':q<cap?'rgba(255,255,255,.14)':'rgba(255,255,255,.04)'};${q>=cap?'outline:1px dashed rgba(255,255,255,.12)':''}`; }
+      const t=div('',r2); t.style.cssText='flex:1;min-width:0;font:bold 12px Arial;color:#bfae88;line-height:1.3'; t.innerHTML=`<span style="color:#fff;font:900 15px Arial">LV ${lv}${lv>cap?' (rank caps it at '+cap+')':''}</span><br>${d}`;
+      r2.onclick=e=>{ e.stopPropagation(); if(sel===i) up(); else { sel=i; draw(); } }; });
+    foot.innerHTML=`In your online fights: damage ×${M.skD.toFixed(3)} · speed ×${M.skS.toFixed(2)} · damage taken ×${M.skR.toFixed(3)} · hitstun ×${M.skT.toFixed(3)} · beast meter ×${M.skM.toFixed(2)}<br>${isTouch?'Tap a skill to raise it':'W / S choose   ·   D / J  +1 level   ·   A  −1 level (point back)   ·   Esc back'}<br><small>Can't be bought with Beast Coins or unlocked with DLC.RAP — only earned in ranked online.</small>`; }
+  function up(){ const k=OSK.KEYS[sel][0], cap=OSK.cap(OSK.rank()); if(!OSK.free()){ toast('No points left — win RANKED ONLINE matches to earn more'); sfx('tigerclaw',.5,.6); return; }
+    if((OSK.S.lv[k]|0)>=cap){ toast(cap>=OSK.MAX?'That skill is MAX':'Rank up online to raise it past LV '+cap); sfx('tigerclaw',.5,.6); return; }
+    OSK.S.lv[k]=(OSK.S.lv[k]|0)+1; OSK.save(); sfx('tigerlogo1',.5,1.2); flashScreen('#b47aff55'); draw(); }
+  function down(){ const k=OSK.KEYS[sel][0]; if(!(OSK.S.lv[k]|0)) return; OSK.S.lv[k]--; OSK.save(); sfx('tigerclaw',.4); draw(); }
+  if(OSK.tampered){ OSK.tampered=false; later(500,()=>toast('Your online skills save was changed outside the game, so it was reset')); }
+  draw();
+  S.onKey=(k,nav)=>{ if(nav==='up'){ sel=(sel+5)%6; draw(); sfx('tigerclaw',.2,1.4); } else if(nav==='down'){ sel=(sel+1)%6; draw(); sfx('tigerclaw',.2,1.4); }
+    else if(nav==='right'||nav==='ok'||k==='j') up(); else if(nav==='left') down(); else if(nav==='back') wipe(()=>sceneBeastHub()); };
+  S.frame=dt=>{ fx.step(dt*60); fx.draw(); };
+}
 // ---------------------------------------------------------------- WHO'S ONLINE + LIVE LEADERBOARD
 // every game posts a small "I'm here" note (kept by the server, wiped automatically when the game closes) and its best online rank
 const PST={menu:['In the menus','menu'],shop:['In the shop','menu'],create:['Creating a beast','menu'],lobby:['In the online lobby','lobby'],room:['In a room (waiting)','lobby'],
@@ -3049,14 +3117,14 @@ function askName(done){ const m=div('lmodal'); m.style.zIndex=50; const b=docume
   setTimeout(()=>ip.focus(),30); let shut=false; const close=()=>{ if(shut) return; shut=true; m.remove(); done&&done(); };
   ip.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'){ if(PROFILE.setName(ip.value)) toast('Your name is now '+PROFILE.name); close(); } else if(e.key==='Escape') close(); }; m.onclick=e=>e.stopPropagation(); }
 function p2pHello(R,isHost,myC,friendly,onFail,onInfo){ const fromLobby=!!P2P.fromLobby; P2P.fromLobby=false; const stage0=pick(STAGE_IDS.filter(x=>x!==BOSS)), myR=loadRank('online',myC).r, myCos=myOnlineCos(myC), mySpec=cusSpec(myC,myCos);
-  R.presence({hi:{c:myC,tm:okTeam(NETTEAM)&&NETTEAM[0]===myC?NETTEAM:null,st:stage0,n:PROFILE.name||'Player',v:NET_VER,r:myR,co:mySpec?0:myCos,cus:mySpec?{...mySpec,slot:undefined,delAsk:undefined}:null}}); let w=0;
+  R.presence({hi:{c:myC,os:OSK.mine(),ps:seriesOf(loadRank('online',myC)),tm:okTeam(NETTEAM)&&NETTEAM[0]===myC?NETTEAM:null,st:stage0,n:PROFILE.name||'Player',v:NET_VER,r:myR,co:mySpec?0:myCos,cus:mySpec?{...mySpec,slot:undefined,delAsk:undefined}:null}}); let w=0;
   const iv=setInterval(()=>{ w+=100; const op=R.peers().find(p=>!p.sameTab), H=op&&op.presence&&op.presence.hi;
     if(R.closed||w>15000){ clearInterval(iv); R.leave(); onFail('The connection dropped — searching again.'); return; } if(!H) return; clearInterval(iv);
     if(H.v!==NET_VER){ R.leave(); onFail('That player has a different game version — searching again.'); return; }
     const oc=OKB(H.c), stg=isHost?stage0:(STAGE_IDS.includes(H.st)&&H.st!==BOSS?H.st:0), or=clamp(H.r|0,0,19);
     let oCus=H.cus?cusClean(H.cus):null; if(oCus&&oCus.base!==oc) oCus=null; const oCos=oCus?0:(COSTUMES.vis(oc,H.co|0)?H.co|0:0), on=cleanName(H.n)||'Rival';
     onInfo&&onInfo(on,oc,or,oCus);
-    setTimeout(()=>{ stopMusic(); const TT=netTeams(isHost,{tm:H.tm&&okTeam(H.tm)&&okTeam(H.tm)[0]===oc?H.tm:null}); wipe(()=>sceneVS({mode:'online',p1:isHost?myC:oc,p2:isHost?oc:myC,...TT,stage:stg,net:{room:R,host:isHost,side:isHost?0:1,oppRank:or,oppName:on,friendly,p2p:true,mn:1,myC,myCos,oppCos:oCos,oppCus:oCus,lobby:fromLobby}})); },2000); },100); }
+    setTimeout(()=>{ stopMusic(); const TT=netTeams(isHost,{tm:H.tm&&okTeam(H.tm)&&okTeam(H.tm)[0]===oc?H.tm:null}); wipe(()=>sceneVS({mode:'online',p1:isHost?myC:oc,p2:isHost?oc:myC,...TT,stage:stg,net:{room:R,host:isHost,side:isHost?0:1,oppRank:or,oppName:on,friendly,p2p:true,mn:1,myC,myCos,oppCos:oCos,oppCus:oCus,lobby:fromLobby,myOs:OSK.clampIn(OSK.mine()),oppOs:OSK.clampIn(H.os),oppSeries:H.ps==='promo'||H.ps==='demo'?H.ps:null}})); },2000); },100); }
 const RANKQ={on:false,found:false,status:'',count:0,
   async start(c){ this.stop(); const tok=this.tok=Math.random(); Object.assign(this,{on:true,c,r:loadRank('online',c).r,me:'q'+Math.random().toString(36).slice(2,10),found:false,busy:false,bad:{},q:{},count:0,err:false,status:'Connecting to the match servers…'});
     let B; try{ B=await P2P.bus(null,'rank/q/'+this.me,null); }catch(e){ if(this.tok===tok){ this.status='Could not reach any match server from this PC (a firewall, or the page blocks it). Try the downloaded game copy or another network.'; this.err=true; } return; }
@@ -3385,7 +3453,9 @@ function sceneVS(o){ try{ T3D.need([o.p1,o.p2,...(o.team1||[]),...(o.team2||[])]
     const swap=o.mode==='online'&&!o.net.host, oppTxt=o.mode==='ghost'?o.ghost.name+' · '+o.ghost.style:(o.net.oppName||'Rival');
     const myTxt=PROFILE.name?PROFILE.name+'  (YOU)':'YOU';
     const lb=rankBadge(swap?oppR:mine.r,stage,swap?oppTxt:myTxt); Object.assign(lb.style,{position:'absolute',left:'40px',top:'140px'});
-    const rb=rankBadge(swap?mine.r:oppR,stage,swap?myTxt:oppTxt); Object.assign(rb.style,{position:'absolute',right:'40px',top:'140px',flexDirection:'row-reverse',textAlign:'right'}); }
+    const rb=rankBadge(swap?mine.r:oppR,stage,swap?myTxt:oppTxt); Object.assign(rb.style,{position:'absolute',right:'40px',top:'140px',flexDirection:'row-reverse',textAlign:'right'});
+    if(!(o.mode==='online'&&o.net.friendly)){ seriesTag(seriesOf(mine),mine.r,stage,0,122,1280,24);
+      const os=o.mode==='online'?o.net.oppSeries:null; if(os){ const t=seriesTag(os,oppR,stage,swap?20:820,200,440,13); if(t) t.textContent=(os==='promo'?'RIVAL: PROMOTION MATCH':'RIVAL: DEMOTION MATCH'); } } }
   let gone=false; const go=()=>{ if(gone) return; gone=true; wipe(()=>sceneFight(o)); };
   later(3000,go); if(o.mode!=='online'){ S.onKey=(k,nav)=>{ if(nav==='ok') go(); }; stage.onclick=go; }
   let t0=null;
@@ -4009,6 +4079,8 @@ function sceneFight(o){
   const TEAM=tagM?[[P[0],makeF(o.team1[1],0)],[P[1],makeF(o.team2[1],1)]]:null, tagCD=[0,0];
   if(TEAM&&online){ const me=TEAM[ls][1], op=TEAM[1-ls][1]; me.pup.costume=cosOf(me.idx); applyCus(me); op.pup.costume=0; }      // online: only YOUR partner wears your costume
   else if(TEAM){ TEAM[0][1].pup.costume=cosOf(o.team1[1]); applyCus(TEAM[0][1]); TEAM[1][1].pup.costume=versus?(o.team2[1]===o.team1[1]?(cosOf(o.team2[1])+1)%4:cosOf(o.team2[1])):0; }
+  if(online&&NT.p2p){ const st=[null,null]; st[ls]=OSK.mult(NT.myOs||{r:0,lv:[0,0,0,0,0,0]}); st[1-ls]=OSK.mult(NT.oppOs||{r:0,lv:[0,0,0,0,0,0]});
+    [...P,...(TEAM?[TEAM[0][1],TEAM[1][1]]:[])].forEach(f=>Object.assign(f,st[f.side])); }      // ONLINE SKILLS
   { const human=i=>!online&&!movesM&&(i===0||versus); [...P,...(TEAM?[TEAM[0][1],TEAM[1][1]]:[])].forEach(f=>{ if(!human(f.side)) return;
       f.ultraT=ULTRA; if(!skOn(f.idx)) return;   // the player switched this beast's skills OFF in the store
       f.skD=1+skPct('dmg',skLv(f.idx,'dmg'))/100; f.skS=1+skPct('spd',skLv(f.idx,'spd'))/100; f.skR=1-skPct('def',skLv(f.idx,'def'))/100; f.ultraT=ULTRA; }); }
@@ -4027,7 +4099,8 @@ function sceneFight(o){
     if(i===0){ const rt=div('devilTint',hud); rt.id='devilTint'; hud.insertBefore(rt,hud.firstChild); }
     const pt=div('portrait '+c,hud); pt.style.setProperty('--c',COLOR[f.idx]); const im=document.createElement('img'); im.src=IMG(SEL_HEAD[f.idx]); pt.appendChild(im); ptEls[i]=pt; ptImgs[i]=im;
     if(i) im.style.transform='translate(-50%,-50%) scaleX(-1)';
-    const nm=div('pname '+c,hud); if(ghostM||online){ const r=i===ls?loadRank(o.mode,f.idx).r:(ghostM?o.ghost.r:(NT.oppRank||0)); hrank[i]=rankBadge(r,hud,(i===ls?(PROFILE.name&&online?PROFILE.name+' (YOU)':'YOU'):ghostM?'GHOST':(NT.oppName||'RIVAL'))+' · '+(o.mode==='ghost'?'offline':'online')); hrank[i].classList.add('hrank',c); }
+    const nm=div('pname '+c,hud); if(ghostM||online){ const r=i===ls?loadRank(o.mode,f.idx).r:(ghostM?o.ghost.r:(NT.oppRank||0)); const ser=(ghostM||!NT.friendly)?(i===ls?seriesOf(loadRank(o.mode,f.idx)):online?NT.oppSeries:null):null; if(ser){ const st2=seriesTag(ser,r,hud,i?800:40,182,440,14); if(st2) st2.textContent=(i===ls?'':'RIVAL: ')+(ser==='promo'?'⬆ PROMOTION MATCH':'⚠ DEMOTION MATCH'); }
+    hrank[i]=rankBadge(r,hud,(i===ls?(PROFILE.name&&online?PROFILE.name+' (YOU)':'YOU'):ghostM?'GHOST':(NT.oppName||'RIVAL'))+' · '+(o.mode==='ghost'?'offline':'online')); hrank[i].classList.add('hrank',c); }
     nmEls[i]=nm; nm.textContent=(online?(i===ls?(PROFILE.name||'YOU')+' · ':(NT.oppName||'RIVAL')+' · '):ghostM?(i?'GHOST '+o.ghost.name+' · ':''):versus?(cpuvsM?(i?'CPU 2 · ':'CPU 1 · '):i?'P2 · ':'P1 · '):(i?'CPU · ':''))+dispName(f.idx,f.pup.costume);
     pips[i]=div('pips '+c,hud); pips[i].innerHTML='<i></i>'.repeat(NEED);
     if(tagM){ const pb=div('pbar '+c,hud); pb.nm=document.createElement('b'); pb.appendChild(pb.nm); const w=div('pbw',pb); pb.rec=document.createElement('i'); pb.rec.className='rec'; pb.hp=document.createElement('i'); pb.hp.className='hp'; w.append(pb.rec,pb.hp); pbars[i]=pb; }
@@ -4291,7 +4364,11 @@ function sceneFight(o){
     if(online&&NT.friendly){ netGone=true; NHOLD.forEach(k=>held.delete(k)); try{ NT.room.leave(); }catch(e){} announce(forfeit?'YOU QUIT':youWin?'YOU WIN!':'YOU LOSE',130,0,150);
       const t=text('Friendly match — ranks unchanged · J / Esc — back to the lobby',0,560,1280,40,24,'#fff'); t.style.textShadow='2px 2px 0 #000';
       const back=()=>{ stopMusic(); wipe(()=>sceneLobby(myC)); }; S.onKey=(k,nav)=>{ if(OKK(k,nav)||nav==='back') back(); }; stage.onclick=back; return; }
-    const oppR=ghostM?o.ghost.r:(NT.oppRank||v.r), {old,ev,delta}=applyRank(v,youWin,oppR); saveRank(kind,myC,v); if(hrank[ls]) hrank[ls].remove();
+    const oppR=ghostM?o.ghost.r:(NT.oppRank||v.r), {old,ev,delta,series}=applyRank(v,youWin,oppR); saveRank(kind,myC,v); if(hrank[ls]) hrank[ls].remove(); hud.querySelectorAll('.serTag').forEach(e=>e.remove());
+    if(online&&!NT.friendly){ const got=OSK.earn(youWin,ev==='up'); if(got) later(2000,()=>toast('⚡ +'+got+' ONLINE SKILL POINT'+(got>1?'S':'')+' — spend them in BEAST MODE → ONLINE SKILLS'));
+      if(ev==='down'){ const lost=OSK.lose(2); later(2600,()=>toast('⚡ DEMOTED: −'+lost+' ONLINE SKILL POINTS'+(OSK.dropped?' · '+OSK.dropped+' skill level'+(OSK.dropped>1?'s':'')+' removed':''))); } }
+    const SER={promo:['⬆ PROMOTION MATCH NEXT!','Win your next match to reach '+RANKS[Math.min(19,v.r+1)][0].toUpperCase(),'#ffe066'],promoFail:['PROMOTION MISSED','Get back to the top to try again','#ffb060'],
+      demo:['⚠ DEMOTION MATCH NEXT!','Lose your next match and you drop to '+RANKS[Math.max(0,v.r-1)][0].toUpperCase(),'#ff6a5a'],demoSaved:['RANK SAVED!','You won the demotion match','#6ee07a']};
     if(online){ netGone=true; NHOLD.forEach(k=>held.delete(k)); try{ NT.room.leave(); }catch(e){} }
     const msg=forfeit?'YOU QUIT':youWin?'YOU WIN!':'YOU LOSE'; announce(msg,130,0,150); sfx(youWin?'tigerlogo':'tigerclaw',.9,youWin?1:.6);
     const box=div('rres',stage); box.style.setProperty('--c',RANKS[v.r][1]);
@@ -4299,7 +4376,8 @@ function sceneFight(o){
     const b=rankBadge(old.r,top); const bar=div('rbar',box), fill=document.createElement('i'); bar.appendChild(fill); fill.style.width=(old.p/rankNeed(old.r)*100)+'%';
     const line=div('',box); line.style.cssText='font-size:14px;opacity:.8;margin-top:6px'; line.textContent=`${dispName(myC,P[ls].pup.costume).toUpperCase()} · ${kind==='ghost'?'OFFLINE':'ONLINE'} RANK · ${v.w} W / ${v.l} L · streak ${v.streak>0?v.streak+(v.streak>1?' wins':' win'):Math.abs(v.streak)+(v.streak<-1?' losses':' loss')}`;
     later(700,()=>{ if(ev){ box.removeChild(top); const t2=div('',box); box.insertBefore(t2,bar); t2.appendChild(d); rankBadge(v.r,t2); const e=div('ev',box); e.textContent=ev==='up'?'PROMOTED TO '+RANKS[v.r][0].toUpperCase()+'!':'DEMOTED TO '+RANKS[v.r][0].toUpperCase(); if(ev==='up'){ flashScreen(RANKS[v.r][1]+'aa'); sfx('tigerlogo1',1); fx.burst(640,420,RANKS[v.r][1],2.4); } else sfx('tigerclaw',.8,.5); }
-      fill.style.width=(v.p/rankNeed(v.r)*100)+'%'; });
+      fill.style.width=(v.p/rankNeed(v.r)*100)+'%';
+      if(series&&SER[series]){ const e=div('ev',box); e.style.color=SER[series][2]; e.innerHTML=SER[series][0]+'<br><small style="font-size:14px;opacity:.85">'+SER[series][1]+'</small>'; if(series==='promo'||series==='demoSaved') sfx('tigerlogo1',.7); } });
     const sub=text(ghostM?'J / tap — next ghost   ·   Esc — Beast Mode':NT.p2p?'J — search for another ranked match   ·   Esc — Beast Mode':'J / Esc — back to the lobby',0,560,1280,40,24,'#fff'); sub.style.textShadow='2px 2px 0 #000';
     const next=()=>wipe(()=>{ if(ghostM) sceneVS({mode:'ghost',...ghostMatch(o.p1,o.team1)}); else { stopMusic(); if(NT.p2p) sceneRankQ(NT.myC??myC); else sceneLobby(myC); } });
     S.onKey=(k,nav)=>{ if(OKK(k,nav)) next(); else if(nav==='back'){ stopMusic(); wipe(()=>online&&!NT.p2p?sceneLobby(myC):sceneBeastHub()); } };
@@ -5634,13 +5712,13 @@ function sceneFight(o){
       b.y=Math.min(b.y,-1); b.flash=7; a.comboT=Math.max(a.comboT,70); }
     else if(kd&&(m.launch||-8)<=-10){ b.state='juggle'; b.t=0; b.jc=0; b.screwed=false; b.bounced=false; b.spiked=false; b.vy=(m.launch||-12)*1.04; b.y=-1; b.vx=a.face*1.8; b.flash=7; callout(a,'LAUNCH!'); }
     else if(kd){ b.state='down'; b.t=0; b.vy=m.launch||-8; b.y=Math.min(b.y,-1); b.vx=a.face*Math.min(m.push*.28+2.5,7.5); b.flash=7; }
-    else { b.state='hit'; b.t=0; b.stun=m.stun; b.vx=a.face*Math.min(m.push*.55,8); b.flash=7; if(b.y<0) b.vy=-6; }
+    else { b.state='hit'; b.t=0; b.stun=Math.max(1,Math.round(m.stun*(b.skT||1))); b.vx=a.face*Math.min(m.push*.55,8); b.flash=7; if(b.y<0) b.vy=-6; }
     if(m.dizzy&&b.state==='hit'){ b.dizzyT=m.stun; callout(b,m.stunCall||(m.fear?'SCARED STIFF!':'DIZZY!')); }
     if(a.thirst&&a!==b) a.blood=Math.min(100,(a.blood||0)+dmg*1.6);
     if(m.shock&&b.state==='hit'){ b.shockT=m.shock; callout(b,'SHOCKED!'); for(let q=0;q<5;q++) fx.bolt(a.x+a.face*90,hy-20,b.x+(Math.random()-.5)*80,hy+(Math.random()-.5)*120,'#9fe8ff'); flashScreen('#9fe8ff55'); sfx('tigerclaw',.9,2); }
     if(m.poisonCall&&b.dot&&!(m.lock&&!last)){ callout(b,'POISONED!'); for(let q=0;q<16;q++) fx.add({t:'spark',x:b.x+(Math.random()-.5)*120,y:hy,vx:(Math.random()-.5)*5,vy:-2-Math.random()*4,max:30,col:m.dot[2],w:5}); }
     if(m.freeze&&b.state==='hit'){ b.state='frozen'; b.frozenT=m.freeze; b.vx=0; callout(b,'FROZEN!'); flashScreen('#bfefff66'); }
-    a.meter=Math.min(100,a.meter+m.meter); b.meter=Math.min(100,b.meter+m.meter*.6);
+    a.meter=Math.min(100,a.meter+m.meter*(a.skM||1)); b.meter=Math.min(100,b.meter+m.meter*.6*(b.skM||1));
     a.combo=a.comboT>0?a.combo+1:1; a.comboT=Math.max(m.stun+14,b.state==='juggle'?70:0); combos[a.side].style.opacity=1;
     const sp=a.move==='special', big=sp&&last||m.dmg>=11||kd;
     fx.burst(hx,hy,COLOR[a.idx],big?1.8:a.move==='kick'?1.3:1); fx.slash(hx,hy,SEL_CLAW[a.idx],a.face,big?1.2:.65);
