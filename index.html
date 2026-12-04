@@ -298,7 +298,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.21', GAME_NOTES='Welcome screen for new players: your name + your MAIN beast (change it in Settings → System → PROFILE) · JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.22', GAME_NOTES='NEW HERO MODE (Arcade → Hero Mode): a story beat-’em-up with 5 chapters, enemy packs, bosses, items and Beast Coins · Welcome screen for new players: your name + your MAIN beast (change it in Settings → System → PROFILE) · JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -1933,6 +1933,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     if(menuCounter===6){ openOptions(); return; }
     if(menuCounter===2){ openVsChooser(); return; }
     if(menuCounter===5){ openVsChooser(true); return; }
+    if(menuCounter===1){ openVsChooser('arc'); return; }
     if(!mode){ sfx('tigerclaw',.6,.7); toast('🔒 Coming soon'); return; }
     controls=false; feat.forEach(f=>f.roar=1.4); heads[menuCounter-1].anim(MENU_HEADS[menuCounter-1][3]); flashScreen(MENU[menuCounter-1].color+'80');
     sfx('tigerlogo');
@@ -1961,14 +1962,14 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
   }
   let opts=null;
   function openVsChooser(prac){
-    controls=false; sfx('tigerclaw',.5); const box=div('opts'); const h=document.createElement('h2'); h.textContent=prac?'PRACTICE':'VERSUS'; box.appendChild(h);
-    const MI=prac?4:1; box.classList.add('big'); Object.assign(box.style,{top:'150px',width:'760px',left:'260px'});
-    const items=prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves'],['REPLAYS','Watch your saved matches again','replays']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['CPU VS CPU','Pick 2 beasts and a stage · watch them fight','cpuvs'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
+    controls=false; sfx('tigerclaw',.5); const arc=prac==='arc'; if(arc) prac=false; const box=div('opts'); const h=document.createElement('h2'); h.textContent=arc?'ARCADE':prac?'PRACTICE':'VERSUS'; box.appendChild(h);
+    const MI=arc?0:prac?4:1; box.classList.add('big'); Object.assign(box.style,{top:'150px',width:'760px',left:'260px'});
+    const items=arc?[['BEAST TOWER','Climb the tower · 1 VS 1 fights · boss at the top','arcade'],['HERO MODE','NEW! Story beat-’em-up · levels · bosses · items · coins','hero']]:prac?[['1 VS 1','Practice one beast','practice'],['TAG TEAM','Practice tags, Tag Assaults and red life','tagprac'],['MOVE LIST','Every command + combos, with a demo','moves'],['REPLAYS','Watch your saved matches again','replays']]:[['1 VS 1','Player vs Player','versus'],['ONLINE ROOM CODE','Play a friend on another PC','p2p'],['ONLINE RANKED','Auto-match vs players online','rankq'],['TAG TEAM','2 beasts each · you vs CPU','tag'],['CPU VS CPU','Pick 2 beasts and a stage · watch them fight','cpuvs'],['TAG TEAM VS','2 beasts each · Player vs Player','tagvs'],['TAG TEAM ONLINE ROOM','2 beasts each · play a friend online','p2p+t'],['TAG TEAM ONLINE RANKED','2 beasts each · auto-match online','rankq+t']]; let sel=0;
     const els=items.map(([t,d,m],i)=>{ const r=div('orow',box); const b=document.createElement('b'); b.textContent=t; b.style.width='auto'; b.style.whiteSpace='nowrap'; r.appendChild(b); const sp=document.createElement('span'); sp.textContent=d; sp.style.flex='1'; sp.style.textAlign='right'; r.appendChild(sp); r.onclick=ev=>{ ev.stopPropagation(); sel=i; go(); }; return r; });
     const hint=div('ohint',box); hint.textContent='W/S choose · J select · Esc back';
     const show=()=>els.forEach((e,i)=>e.classList.toggle('on',i===sel)); show();
     const close=()=>{ box.remove(); opts=null; controls=true; };
-    const go=()=>{ let mode=items[sel][2]; if(mode==='p2p'||mode==='rankq'||mode.endsWith('+t')){ SET.netTag=mode.endsWith('+t')?1:0; saveSet(); mode=mode.replace('+t',''); } box.remove(); opts=null; heads[MI].anim(MENU_HEADS[MI][3]); flashScreen(MENU[MI].color+'80'); sfx('tigerlogo'); later(900,()=>{ stopMusic(); wipe(()=>mode==='replays'?sceneReplays():sceneSelect(mode)); }); };
+    const go=()=>{ let mode=items[sel][2]; if(mode==='p2p'||mode==='rankq'||mode.endsWith('+t')){ SET.netTag=mode.endsWith('+t')?1:0; saveSet(); mode=mode.replace('+t',''); } box.remove(); opts=null; heads[MI].anim(MENU_HEADS[MI][3]); flashScreen(MENU[MI].color+'80'); sfx('tigerlogo'); later(900,()=>{ stopMusic(); wipe(()=>mode==='replays'?sceneReplays():mode==='hero'?sceneHeroMenu():sceneSelect(mode)); }); };
     box.onclick=ev=>ev.stopPropagation(); setTimeout(()=>stage.addEventListener('click',()=>{ if(opts) close(); },{once:true}),0);
     opts=(k,nav)=>{ if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+items.length)%items.length; show(); sfx('tigerclaw',.2); } else if(nav==='ok') go(); else if(nav==='back') close(); };
   }
@@ -2764,7 +2765,7 @@ function sceneOSkills(){
 // every game posts a small "I'm here" note (kept by the server, wiped automatically when the game closes) and its best online rank
 const PST={menu:['In the menus','menu'],shop:['In the shop','menu'],create:['Creating a beast','menu'],lobby:['In the online lobby','lobby'],room:['In a room (waiting)','lobby'],
   rankq:['Searching for ranked','ranked'],ranked:['Playing RANKED online','ranked'],friendly:['Playing a room match','fight'],ghost:['Ghost Mode','fight'],arcade:['Arcade','fight'],
-  versus:['Versus','fight'],cpuvs:['Watching CPU VS CPU','fight'],tag:['Tag Team','fight'],tagvs:['Tag Team VS','fight'],practice:['Practice','menu'],replay:['Watching a replay','menu']};
+  versus:['Versus','fight'],cpuvs:['Watching CPU VS CPU','fight'],tag:['Tag Team','fight'],tagvs:['Tag Team VS','fight'],practice:['Practice','menu'],replay:['Watching a replay','menu'],hero:['Playing HERO MODE','fight']};
 const PRES={ B:null, conn:null, pid:null, st:'menu', c:(()=>{ try{ return +localStorage.getItem('bk_main')||0; }catch(e){ return 0; } })(), peers:{}, lb:{}, failT:0,
   id(){ if(this.pid) return this.pid; let p=null; try{ p=localStorage.getItem('bk_pid'); }catch(e){} if(!p||!/^p[a-z0-9]{6,14}$/.test(p)){ p='p'+Math.random().toString(36).slice(2,12); try{ localStorage.setItem('bk_pid',p); }catch(e){} } return this.pid=p; },
   start(){ if(this.conn) return this.conn; if(Date.now()-this.failT<60000) return Promise.resolve(null);
@@ -2882,6 +2883,261 @@ function sceneWelcome(done,again){
     if(step===2&&(nav==='ok'||k==='j')) finish(); };
   S.frame=dt=>{ fx.step(dt*60); fx.draw(); GLR.clear(); t+=dt; if(step>=1){ pup.blend(withRest(POSE.fight(t)),.12); pup.draw(175,690,.5,1,{glow:[...hex2rgb(COLOR[pick]),.55]}); } };
   stepName(); paintSteps(); }
+// ================================================================ HERO MODE — story beat-'em-up (offline)
+// Walk through scrolling levels, beat up packs of enemies, break crates for items, fight a boss at the end of every chapter.
+const HERO_KEY='bk_hero';
+const HERO={ load(){ try{ const o=JSON.parse(localStorage.getItem(HERO_KEY)||'{}'); return {un:clamp(o.un|0,1,5)||1,clr:Array.isArray(o.clr)?o.clr.slice(0,5):[],best:o.best||{}}; }catch(e){ return {un:1,clr:[],best:{}}; } },
+  save(s){ try{ localStorage.setItem(HERO_KEY,JSON.stringify(s)); }catch(e){} } };
+const HERO_CH=[
+  {name:'THE BURNING RUINS', stage:0, boss:2,  bname:'IRON HORN',      grunts:[1,3,6],    brutes:[5],   story:['The DEVIL TIGER has stolen the BEAST CROWN and broken it into five shards.','His Shadow Pack is tearing the old jungle temple apart, hunting for the first shard.','IRON HORN leads the raid. Stop him.']},
+  {name:'MOONLIT MEADOW',    stage:3, boss:9,  bname:'GRIZZLE MAW',    grunts:[3,4,1],    brutes:[9,5], story:['The second shard fell into the meadow under the full moon.','GRIZZLE MAW and his pack are guarding it — and they never sleep.']},
+  {name:'CRIMSON CANYON',    stage:2, boss:10, bname:'THUNDER APE',    grunts:[6,4,7],    brutes:[10,5],story:['The Shadow Pack has taken the canyon pass.','THUNDER APE pounds the ground so hard the cliffs shake. Get past him.']},
+  {name:'TORII LAKE',        stage:8, boss:7,  bname:'NIGHT FANG',     grunts:[1,7,6,4],  brutes:[9,10],story:['At the shrine on the lake, NIGHT FANG keeps the fourth shard.','He is fast, proud, and the Devil Tiger’s right paw.']},
+  {name:'DEVIL’S PEAK',      stage:10,boss:8,  bname:'THE DEVIL TIGER',grunts:[1,3,4,6,7],brutes:[5,9,10],story:['Four shards are back. The last one burns in the Devil Tiger’s claws.','Climb Devil’s Peak. End this.']}];
+const HERO_END=['The Beast Crown is whole again.','The Shadow Pack scatters into the night, and the jungle finally goes quiet.','Every beast knows your name now — HERO.'];
+function sceneHeroMenu(){
+  const S=clearScene(); playMusic('jungleselect',.45); try{ PRES.set('hero'); }catch(e){}
+  const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.33) saturate(1.4) hue-rotate(-15deg)'; const fx=new FX(stage); fx.embers(60,{x:0,y:100,w:1280,h:620},'255,140,40'); div('vignette');
+  GLR.attach(stage); const H=HERO.load(); const L=ROSTER().filter(i=>i!==BOSS&&dlcOwned(i)&&!(MOVESETS[i]&&MOVESETS[i].empty));
+  let hero=MAIN.get(); if(hero===null||!L.includes(hero)) hero=L[0]; let ch=Math.min(H.un,5)-1, t=0; const pup=new Puppet(hero); pup.costume=cosOf(hero); T3D.need([hero]);
+  const title=text('HERO MODE',0,22,1280,80,70,'#ffb030'); title.style.cssText+=";font-style:italic;font-weight:900;letter-spacing:4px;text-shadow:5px 5px 0 #000,0 0 30px rgba(255,120,0,.7)";
+  const sub=text('A story beat-’em-up  ·  beat the Shadow Pack  ·  get back the Beast Crown',0,100,1280,26,18,'#ffe7b0'); sub.style.cssText+=';text-shadow:2px 2px 0 #000';
+  const box=div('opts'); box.classList.add('big'); Object.assign(box.style,{left:'420px',top:'140px',width:'820px',height:'540px',boxSizing:'border-box',display:'flex',flexDirection:'column'});
+  const hl=div('',stage); Object.assign(hl.style,{position:'absolute',left:'40px',top:'150px',width:'340px',textAlign:'center',font:"italic 900 24px 'Arial Black',Impact,sans-serif",color:'#fff',textShadow:'3px 3px 0 #000'});
+  function draw(){ box.innerHTML=''; const h=document.createElement('h2'); h.textContent='CHOOSE A CHAPTER'; box.appendChild(h);
+    HERO_CH.forEach((c,i)=>{ const lock=i+1>H.un, r=div('orow',box); r.classList.toggle('on',i===ch); Object.assign(r.style,{height:'62px',margin:'0 0 8px',opacity:lock?.45:1,cursor:lock?'default':'pointer'});
+      const im=document.createElement('img'); im.src=IMG(SEL_HEAD[c.boss]); im.style.cssText=`width:46px;height:46px;border-radius:50%;border:2px solid ${COLOR[c.boss]};margin-right:12px;${lock?'filter:grayscale(1) brightness(.5)':''}`; r.appendChild(im);
+      const b=document.createElement('b'); b.style.cssText='flex:1;width:auto;white-space:nowrap'; b.innerHTML=`${i+1}. ${lock?'🔒 ???':c.name}<br><small style="font:bold 12px Arial;color:#bfae88;letter-spacing:0">${lock?'Beat chapter '+i+' to unlock':'Boss: '+c.bname+' · '+(STAGE.names?STAGE.names[c.stage]:'')}</small>`; r.appendChild(b);
+      const s=div('',r); s.style.cssText='font:900 14px Arial;white-space:nowrap;color:'+(H.clr[i]?'#6ee07a':'#888'); s.textContent=H.clr[i]?'✓ CLEARED'+(H.best[i]?' · '+H.best[i]+'s':''):lock?'':'NEW';
+      r.onclick=e=>{ e.stopPropagation(); if(lock) return; if(ch===i) go(); else { ch=i; draw(); } }; });
+    const tip=div('ohint',box); tip.style.cssText='margin-top:auto;text-align:center;font:bold 13px Arial;color:#9a8c70;line-height:1.6';
+    tip.innerHTML=(isTouch?'Tap a chapter':'W / S chapter  ·  A / D change hero  ·  J start  ·  Esc back')+'<br>Move A/D/W/S · J punch combo · K kick · U / I jump · L dash attack · H block · O BEAST RAGE (needs a full bar)';
+    hl.innerHTML=`<small style="font:bold 14px Arial;color:#ffd040;letter-spacing:2px">YOUR HERO</small><br>◀ ${NAMES[hero].toUpperCase()} ▶`; }
+  function setHero(d){ const i=L.indexOf(hero); hero=L[(i+d+L.length)%L.length]; pup.setChar(hero); pup.costume=cosOf(hero); T3D.need([hero]); sfx('tigerclaw',.3,1.2); draw(); }
+  let leaving=false; function go(){ if(leaving||ch+1>H.un) return; leaving=true; sfx('tigerlogo'); flashScreen('#ffa02088'); later(700,()=>{ stopMusic(); wipe(()=>sceneHeroStory(hero,ch,false)); }); }
+  draw();
+  S.onKey=(k,nav)=>{ if(leaving) return; if(nav==='up'){ ch=(ch+4)%5; draw(); sfx('tigerclaw',.2,1.4); } else if(nav==='down'){ ch=(ch+1)%5; draw(); sfx('tigerclaw',.2,1.4); }
+    else if(nav==='left') setHero(-1); else if(nav==='right') setHero(1); else if(nav==='ok'||k==='j'){ if(ch+1>H.un){ toast('🔒 Beat chapter '+ch+' first'); return; } go(); } else if(nav==='back') wipe(()=>sceneMenu(true)); };
+  S.frame=dt=>{ fx.step(dt*60); fx.draw(); GLR.clear(); t+=dt; pup.blend(withRest(POSE.fight(t)),.12); pup.draw(210,690,.52,1,{glow:[...hex2rgb(COLOR[hero]),.5]}); };
+}
+// story card between chapters
+function sceneHeroStory(hero,ch,ending){
+  const S=clearScene(); playMusic(ending?'menu':'jungleselect',.4);
+  const bg=div('layer'); bg.style.background='radial-gradient(ellipse at 50% 40%,#2a1406,#050302 70%)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'255,120,30');
+  const c=HERO_CH[ch]; const lines=ending?HERO_END:c.story.map(x=>x.replace('YOU','YOU'));
+  const top=text(ending?'THE END':'CHAPTER '+(ch+1),0,90,1280,40,26,'#ffd040'); top.style.cssText+=';letter-spacing:8px;text-shadow:2px 2px 0 #000';
+  const ttl=text(ending?'HERO OF THE JUNGLE':c.name,0,130,1280,80,64,'#fff'); ttl.style.cssText+=";font-style:italic;font-weight:900;text-shadow:5px 5px 0 #000,0 0 26px rgba(255,120,0,.6)";
+  const a=document.createElement('img'); a.src=IMG(SEL_HEAD[hero]); Object.assign(a.style,{position:'absolute',left:'150px',top:'260px',width:'200px',height:'200px',objectFit:'contain',filter:`drop-shadow(0 0 20px ${COLOR[hero]})`}); stage.appendChild(a);
+  if(!ending){ const b=document.createElement('img'); b.src=IMG(SEL_HEAD[c.boss]); Object.assign(b.style,{position:'absolute',right:'150px',top:'260px',width:'200px',height:'200px',objectFit:'contain',transform:'scaleX(-1)',filter:`drop-shadow(0 0 20px ${COLOR[c.boss]}) saturate(1.2) brightness(.85)`}); stage.appendChild(b);
+    const bn=text('BOSS: '+c.bname,880,470,360,30,20,'#ff7050'); bn.style.cssText+=';text-align:center;text-shadow:2px 2px 0 #000;font-weight:900'; }
+  const body=div('',stage); Object.assign(body.style,{position:'absolute',left:'390px',top:'262px',width:'500px',font:'bold 20px Arial',color:'#f3e9d2',lineHeight:'1.6',textShadow:'2px 2px 0 #000'});
+  let i=0, shown=''; const all=lines.join('\n'), iv=setInterval(()=>{ if(scene!==S){ clearInterval(iv); return; } if(i<all.length){ shown+=all[i++]; body.innerHTML=shown.replace(/\n/g,'<br><br>'); if(i%3===0) sfx('tigerclaw',.05,2); } else clearInterval(iv); },22);
+  const go=text(isTouch?'Tap to continue':'J  continue',0,640,1280,30,18,'#ffd76a'); go.style.cssText+=';letter-spacing:3px;animation:serPulse 1.1s ease-in-out infinite';
+  let left=false; const next=()=>{ if(left) return; if(i<all.length){ i=all.length; shown=all; body.innerHTML=shown.replace(/\n/g,'<br><br>'); return; } left=true; clearInterval(iv); wipe(()=>ending?sceneHeroMenu():sceneHero(hero,ch)); };
+  stage.addEventListener('click',next); S.onKey=(k,nav)=>{ if(nav==='ok'||k==='j') next(); else if(nav==='back'){ left=true; wipe(()=>sceneHeroMenu()); } };
+  S.frame=dt=>{ fx.step(dt*60); fx.draw(); };
+}
+function sceneHero(heroIdx,ch){
+  const S=clearScene(); S.heroGame=true; try{ PRES.set('hero',heroIdx); }catch(e){}
+  const C=HERO_CH[ch], LEN=4600, ZMIN=-70, ZMAX=30;
+  const st3d=window.STAGE&&STAGE.ok?STAGE.load(C.stage):null; let bgLayer=div('layer'); if(st3d) bgLayer.appendChild(STAGE.c); else bgLayer.style.background='linear-gradient(#335,#113)';
+  const world=div('layer'); const backFx=new FX(stage); GLR.attach(stage); const front=div('layer'); const fx=new FX(stage); const hud=div('layer'); hud.style.zIndex=30;
+  try{ playMusic('m_'+C.stage,.45); }catch(e){}
+  const cam={x:820,y:380,z:.8}, HALF=640/.8; let frame=0, sec=0, acc=0, paused=false, phase='play', shake=0, hitstop=0;
+  // ---------- actors
+  const mk=(idx,team,x,z,o={})=>{ const a={idx,team,x,z,y:0,vx:0,vy:0,vz:0,face:team?-1:1,state:'idle',t:0,hp:o.hp||100,max:o.hp||100,scale:o.scale||.5,pup:new Puppet(idx),mv:null,hitT:0,inv:0,boss:!!o.boss,kind:o.kind||'grunt',
+      dmg:o.dmg||7,spd:o.spd||2,cd:60+Math.random()*80,flash:0,alpha:1,dead:false,shadow:null,bar:null,combo:0,chainT:0,hitIds:new Set(),name:o.name||NAMES[idx]};
+    a.pup.costume=team?0:cosOf(idx); if(!team) try{ applyCus(a); }catch(e){}
+    a.shadow=div('',world); Object.assign(a.shadow.style,{position:'absolute',width:'110px',height:'22px',borderRadius:'50%',background:'radial-gradient(rgba(0,0,0,.55),rgba(0,0,0,0) 70%)',pointerEvents:'none'});
+    if(team&&!a.boss){ a.bar=div('',world); Object.assign(a.bar.style,{position:'absolute',width:'70px',height:'7px',borderRadius:'4px',background:'rgba(0,0,0,.65)',border:'1px solid rgba(255,255,255,.35)',overflow:'hidden',display:'none'}); a.bar.innerHTML='<div style="height:100%;width:100%;background:linear-gradient(90deg,#ff3a2a,#ffb040)"></div>'; }
+    return a; };
+  const P=mk(heroIdx,0,260,-20,{hp:100,scale:.52}); P.meter=0; P.lives=3; P.power=0;
+  const foes=[]; let KOs=0, coinsRun=0, t0=Date.now();
+  // ---------- level: waves (screen locks), crates, boss arena
+  const g=C.grunts, b=C.brutes, n=1+Math.floor(ch/2);
+  const WAVES=[{at:900,list:[[g,2+n],[b,ch>=2?1:0]]},{at:1800,list:[[g,3+n],[b,1]]},{at:2700,list:[[g,3+n],[b,1+(ch>=3?1:0)]]},{at:3500,list:[[g,2+n],[b,2]]},{at:LEN-HALF,boss:true}];
+  let wave=-1, lock=null, goT=0;
+  const crates=[]; const ITEMS=[];
+  [520,1150,1350,2050,2250,2900,3150,3600].forEach((x,i)=>{ if(Math.random()<.85) crates.push(mkCrate(x+Math.random()*80,ZMIN+10+Math.random()*(ZMAX-ZMIN-20))); });
+  function mkCrate(x,z){ const el=div('',world); Object.assign(el.style,{position:'absolute',width:'64px',height:'58px',borderRadius:'6px',background:'repeating-linear-gradient(0deg,#8a5a2a 0 12px,#6e4419 12px 15px)',border:'4px solid #4a2c0c',boxShadow:'inset 0 0 0 3px #a8743e,0 6px 10px rgba(0,0,0,.5)',pointerEvents:'none'});
+    el.innerHTML='<div style="position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,#4a2c0c 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#4a2c0c 46% 54%,transparent 54%)"></div>'; return {x,z,hp:2,el,shake:0}; }
+  const ITEM_T={meat:['🍖',35,'#ff9a6a'],chick:['🍗',15,'#ffc08a'],coin:['🪙',10,'#ffd040'],bag:['💰',50,'#ffd040'],gem:['💎',50,'#8fd8ff'],power:['⚡',0,'#ffee55'],life:['❤️',0,'#ff4a6a']};
+  function dropItem(x,z,force){ const r=Math.random(); const k=force||(r<.28?'coin':r<.46?'chick':r<.6?'meat':r<.74?'gem':r<.86?'bag':r<.95?'power':'life');
+    const el=div('',world); el.textContent=ITEM_T[k][0]; Object.assign(el.style,{position:'absolute',font:'40px serif',width:'50px',textAlign:'center',pointerEvents:'none',filter:`drop-shadow(0 0 8px ${ITEM_T[k][2]})`});
+    ITEMS.push({k,x,z,y:-40,vy:-6,el,t:0}); }
+  // ---------- HUD
+  hud.innerHTML=`<div style="position:absolute;left:24px;top:18px;display:flex;gap:12px;align-items:center">
+      <img src="${IMG(SEL_HEAD[heroIdx])}" style="width:70px;height:70px;border-radius:50%;border:3px solid ${COLOR[heroIdx]};background:rgba(0,0,0,.5)">
+      <div><div style="font:italic 900 22px 'Arial Black',Impact,sans-serif;color:#fff;text-shadow:2px 2px 0 #000">${(PROFILE.name||NAMES[heroIdx]).replace(/[<>&]/g,'')} <span class="hLives" style="color:#ff5a7a"></span></div>
+      <div style="width:340px;height:18px;border-radius:9px;background:rgba(0,0,0,.65);border:2px solid #000;overflow:hidden;margin-top:4px"><div class="hHp" style="height:100%;width:100%;background:linear-gradient(180deg,#9cff6a,#2fb03a)"></div></div>
+      <div style="width:260px;height:10px;border-radius:5px;background:rgba(0,0,0,.65);border:2px solid #000;overflow:hidden;margin-top:4px"><div class="hRg" style="height:100%;width:0;background:linear-gradient(90deg,#ff7a00,#ffd040)"></div></div></div></div>
+    <div style="position:absolute;right:26px;top:20px;text-align:right;font:900 18px Arial;color:#fff;text-shadow:2px 2px 0 #000;line-height:1.5"><div style="color:#ffd040;font-style:italic;letter-spacing:2px">CHAPTER ${ch+1} · ${C.name}</div><div class="hCoins">🪙 0</div><div class="hKos" style="font-size:14px;opacity:.8">KOs 0</div></div>
+    <div class="hGo" style="position:absolute;right:60px;top:300px;font:italic 900 54px 'Arial Black',Impact,sans-serif;color:#ffd040;text-shadow:4px 4px 0 #000;display:none;animation:serPulse .7s ease-in-out infinite">GO ➜</div>
+    <div class="hBoss" style="position:absolute;left:240px;right:240px;bottom:26px;display:none"><div class="hBossN" style="font:italic 900 22px 'Arial Black',Impact,sans-serif;color:#ff6a4a;text-shadow:2px 2px 0 #000;letter-spacing:2px;margin-bottom:4px"></div>
+      <div style="height:20px;border-radius:10px;background:rgba(0,0,0,.7);border:2px solid #000;overflow:hidden"><div class="hBossHp" style="height:100%;width:100%;background:linear-gradient(180deg,#ff6a4a,#b01010)"></div></div></div>
+    <div class="hPow" style="position:absolute;left:24px;top:112px;font:900 15px Arial;color:#ffee55;text-shadow:2px 2px 0 #000;display:none"></div>
+    <div class="hHelp" style="position:absolute;left:0;right:0;bottom:6px;text-align:center;font:bold 13px Arial;color:rgba(255,255,255,.75);text-shadow:1px 1px 0 #000">${isTouch?'':'A/D/W/S move · J punch · K kick · U jump · L dash · H block · O BEAST RAGE · P pause'}</div>`;
+  const $=q=>hud.querySelector(q);
+  const center=(t,size,ms,col)=>{ const e=div('',hud); Object.assign(e.style,{position:'absolute',left:0,right:0,top:'250px',textAlign:'center',font:`italic 900 ${size}px 'Arial Black',Impact,sans-serif`,color:col||'#fff',textShadow:'5px 5px 0 #000,0 0 24px rgba(255,140,0,.6)',pointerEvents:'none'}); e.textContent=t; e.animate([{transform:'scale(2)',opacity:0},{transform:'scale(1)',opacity:1,offset:.15},{opacity:1,offset:.8},{opacity:0}],{duration:ms||1400}); setTimeout(()=>e.remove(),ms||1400); };
+  const popNum=(x,y,t,col)=>{ const e=div('',world); Object.assign(e.style,{position:'absolute',left:(x-40)+'px',top:y+'px',width:'80px',textAlign:'center',font:"italic 900 26px 'Arial Black',Impact,sans-serif",color:col||'#fff',textShadow:'2px 2px 0 #000',pointerEvents:'none'}); e.textContent=t;
+    e.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-60px)',opacity:0}],{duration:800}); setTimeout(()=>e.remove(),800); };
+  // ---------- moves
+  const PM={jab:{start:4,act:3,rec:9,r0:15,r1:100,dmg:7,kb:2,pose:'jab',wind:'jabWind'},cross:{start:5,act:3,rec:10,r0:15,r1:105,dmg:8,kb:3,pose:'cross',wind:'crossWind'},
+    hook:{start:7,act:4,rec:16,r0:15,r1:115,dmg:12,kb:9,down:true,pose:'hook',wind:'hookWind'},kick:{start:8,act:4,rec:16,r0:25,r1:130,dmg:11,kb:8,down:true,pose:'kick',wind:'kickWind'},
+    dash:{start:6,act:16,rec:14,r0:-10,r1:105,dmg:12,kb:10,down:true,pose:'rush',wind:'rushWind',move:11},air:{start:2,act:40,rec:0,r0:0,r1:100,dmg:12,kb:7,down:true,pose:'dive',wind:'diveWind',air:true},
+    rage:{start:14,act:6,rec:18,r0:-320,r1:320,dmg:30,kb:14,down:true,pose:'roar',wind:'roar',aoe:true}};
+  const EM={jab:{start:22,act:4,rec:22,r0:15,r1:95,kb:4,pose:'swipe',wind:'swipeWind'},heavy:{start:30,act:5,rec:26,r0:20,r1:115,kb:9,down:true,pose:'slam',wind:'slamWind'},
+    bcombo:{start:16,act:4,rec:14,r0:15,r1:120,kb:5,pose:'cross',wind:'crossWind'},charge:{start:34,act:46,rec:24,r0:-20,r1:120,kb:13,down:true,pose:'rush',wind:'roar',move:12},
+    slam:{start:40,act:6,rec:30,r0:-230,r1:230,kb:12,down:true,pose:'slam',wind:'jumpUp',aoe:true}};
+  const P2=(k,t)=>{ const p=POSE[k]; return typeof p==='function'?p(t):p||POSE.fight(t/60); };
+  function start(a,key,M){ a.mv={...M[key],key}; a.state='attack'; a.t=0; a.hitIds=new Set(); if(a.mv.move) a.vx=0; }
+  // ---------- input
+  const take=k=>{ if(buf[k]>0){ buf[k]=0; return true; } return false; }, H=k=>held.has(k);
+  function control(){ const a=P; if(a.state==='dead') return;
+    const L=H('a')||H('arrowleft'), R=H('d')||H('arrowright'), U=H('w')||H('arrowup'), D=H('s')||H('arrowdown');
+    if(a.state==='idle'||a.state==='walk'||a.state==='block'){
+      if(H('h')){ a.state='block'; a.vx=0; a.vz=0; return; } else if(a.state==='block') a.state='idle';
+      if(take('o')){ if(a.meter>=100){ a.meter=0; start(a,'rage',PM); a.inv=40; sfx('tigerlogo',.8); flashScreen(COLOR[heroIdx]+'99'); shake=14; return; } else toast('BEAST RAGE needs a full orange bar — hit enemies to fill it'); }
+      if(take('u')||take('i')||take(' ')){ a.state='jump'; a.vy=-15.5; a.t=0; a.vx=(R?4.2:L?-4.2:0); sfx('tigerclaw',.2,1.6); return; }
+      if(take('l')){ start(a,'dash',PM); return; }
+      if(take('k')){ start(a,'kick',PM); return; }
+      if(take('j')){ const nx=a.chainT>0?Math.min(a.combo+1,2):0; a.combo=nx; start(a,['jab','cross','hook'][nx],PM); return; }
+      const vx=(R?1:0)-(L?1:0), vz=(D?1:0)-(U?1:0); a.vx=vx*4.4; a.vz=vz*2.8; if(vx) a.face=vx; a.state=vx||vz?'walk':'idle'; }
+    else if(a.state==='jump'){ if(take('j')||take('k')){ start(a,'air',PM); a.state='attack'; } if(R) a.vx=Math.min(a.vx+.4,4.4); if(L) a.vx=Math.max(a.vx-.4,-4.4); }
+    else if(a.state==='attack'&&a.mv&&a.t>a.mv.start+a.mv.act&&take('j')&&['jab','cross'].includes(a.mv.key)){ a.combo=Math.min(a.combo+1,2); start(a,['jab','cross','hook'][a.combo],PM); } }
+  // ---------- hits
+  const rangeHit=(a,tg,mv)=>{ const dx=(tg.x-a.x)*a.face, dz=Math.abs(tg.z-a.z);
+    if(mv.aoe) return Math.abs(tg.x-a.x)<Math.max(Math.abs(mv.r0),mv.r1)&&dz<70; return dx>=mv.r0&&dx<=mv.r1&&dz<(mv.air?40:30)&&Math.abs((tg.y||0)-(a.y||0))<120; };
+  function hurt(tg,a,mv,dmg){ if(tg.dead||tg.inv>0||tg.state==='down'&&!mv.aoe) return false;
+    if(tg===P&&tg.state==='block'&&Math.sign(a.x-tg.x)===tg.face&&!mv.aoe){ dmg=Math.ceil(dmg*.2); tg.vx=-tg.face*3; sfx('tigerclaw',.3,.7); fx.add({t:'ring',x:tg.x+tg.face*40,y:GROUND+tg.z-90,r:12,vr:6,max:12,col:'#9ad8ff',lw:6}); tg.hp=Math.max(0,tg.hp-dmg); return true; }
+    tg.hp=Math.max(0,tg.hp-dmg); tg.flash=6; const dir=Math.sign(tg.x-a.x)||a.face;
+    const hx=tg.x-dir*20, hy=GROUND+tg.z+tg.y-110*tg.scale/.5; fx.add({t:'ring',x:hx,y:hy,r:14,vr:9,max:12,col:COLOR[a.idx],lw:8}); for(let q=0;q<6;q++){ const an=Math.random()*6.28; fx.add({t:'spark',x:hx,y:hy,vx:Math.cos(an)*8,vy:Math.sin(an)*8,max:14,col:COLOR[a.idx],w:4}); }
+    popNum(tg.x,hy-40,dmg,tg===P?'#ff6a5a':a===P&&P.power>0?'#ffee55':'#fff'); sfx(dmg>=11?'tigerclaw':'tigerclaw',dmg>=11?.55:.35,dmg>=11?.8:1.2);
+    hitstop=dmg>=11?5:3; if(dmg>=12) shake=Math.max(shake,8);
+    if(tg.hp<=0||mv.down){ tg.state='down'; tg.t=0; tg.vx=dir*(mv.kb||8); tg.vy=-9; tg.y=Math.min(tg.y,-1); }
+    else if(!(tg.boss&&tg.state==='attack')){ tg.state='hit'; tg.t=0; tg.vx=dir*(mv.kb||3); tg.mv=null; }
+    if(a===P){ P.meter=Math.min(100,P.meter+(tg.boss?3:5)); P.chainT=40; }
+    return true; }
+  function doHits(a){ const mv=a.mv; if(!mv||a.t<mv.start||a.t>=mv.start+mv.act) return;
+    const targets=a.team?[P]:foes; for(const tg of targets){ if(a.hitIds.has(tg)) continue; if(rangeHit(a,tg,mv)){ a.hitIds.add(tg); const d=a.team?(mv.dmgB||a.dmg):Math.round(mv.dmg*(P.power>0?2:1)); hurt(tg,a,mv,d); } }
+    if(!a.team) for(const c of crates){ if(c.hp>0&&!a.hitIds.has(c)&&rangeHit(a,{x:c.x,z:c.z,y:0},mv)){ a.hitIds.add(c); c.hp--; c.shake=8; sfx('tigerclaw',.4,.6);
+        if(c.hp<=0){ for(let q=0;q<10;q++){ const an=Math.random()*6.28; fx.add({t:'spark',x:c.x,y:GROUND+c.z-30,vx:Math.cos(an)*7,vy:Math.sin(an)*7-3,max:22,col:'#a8743e',w:6}); } c.el.remove(); dropItem(c.x,c.z); if(Math.random()<.35) dropItem(c.x+30,c.z,'coin'); } } } }
+  // ---------- enemy brain
+  const engaged=()=>foes.filter(f=>!f.dead&&(f.state==='attack'||f.eng)).length;
+  function think(f){ if(f.dead||f.state==='down'||f.state==='hit'||f.state==='rise') return; if(P.state==='dead'){ f.state='idle'; f.vx=f.vz=0; return; }
+    if(f.state==='attack') return; f.cd--;
+    const side=f.x<P.x?-1:1, tx=P.x+side*(f.boss?120:85), tz=P.z+(f.lane||0), dx=tx-f.x, dz=tz-f.z, dist=Math.abs(P.x-f.x);
+    f.face=P.x>f.x?1:-1;
+    if(f.boss){ const pct=f.hp/f.max; if(!f.sum1&&pct<.66){ f.sum1=true; summon(2); } if(!f.sum2&&pct<.33){ f.sum2=true; summon(3); f.dmg+=2; }
+      if(f.cd<=0){ const r=Math.random(); if(dist>380&&r<.55){ start(f,'charge',EM); f.cd=110; sfx('tigerlogo',.6,.7); return; } if(r<.3&&dist<420){ start(f,'slam',EM); f.cd=120; return; }
+        if(dist<150&&Math.abs(P.z-f.z)<35){ start(f,'bcombo',EM); f.cd=50; f.chainB=1; return; } } }
+    else if(f.cd<=0&&dist<130&&Math.abs(P.z-f.z)<32&&engaged()<(ch>=3?3:2)){ start(f,f.kind==='brute'?'heavy':'jab',EM); f.cd=80+Math.random()*90-ch*8; return; }
+    const sp=f.spd*(f.eng||dist<260?1:1.25); f.eng=dist<260;
+    f.vx=Math.abs(dx)>8?Math.sign(dx)*sp:0; f.vz=Math.abs(dz)>6?Math.sign(dz)*sp*.6:0; f.state=f.vx||f.vz?'walk':'idle'; }
+  function spawnFoe(idx,kind,fromLeft,bossO){ const x=fromLeft?cam.x-HALF-60-Math.random()*120:cam.x+HALF+60+Math.random()*160, z=ZMIN+Math.random()*(ZMAX-ZMIN);
+    const brute=kind==='brute', o=bossO||{hp:Math.round((brute?75:38)*(1+ch*.18)),dmg:Math.round((brute?10:6)*(1+ch*.12)),spd:(brute?1.6:2.3)+ch*.08,scale:brute?.52:.44,kind};
+    const f=mk(idx,1,x,z,o); f.lane=(Math.random()-.5)*40; f.cd=40+Math.random()*90; foes.push(f); return f; }
+  function summon(nn){ center('THE PACK IS HERE!',46,1200,'#ff7050'); for(let q=0;q<nn;q++) spawnFoe(pick(g),'grunt',q%2===0); }
+  function startWave(i){ wave=i; const W=WAVES[i]; lock=[W.at-HALF,W.at+HALF];
+    if(W.boss){ lock=[LEN-2*HALF,LEN]; const bo=spawnFoe(C.boss,'boss',false,{hp:380+ch*130,dmg:11+ch*2,spd:2+ch*.12,scale:.64,boss:true,name:C.bname}); bo.x=LEN-200; boss=bo;
+      $('.hBoss').style.display=''; $('.hBossN').textContent='BOSS · '+C.bname; center(C.bname,64,1800,'#ff6a4a'); sfx('tigerlogo',1,.8); try{ playMusic('m_'+C.stage,.55); }catch(e){} return; }
+    let k=0; lock.pending=0; W.list.forEach(([pool,cnt])=>{ for(let q=0;q<cnt;q++){ SQ.push({at:frame+q*42+(pool===b?60:0)+k*6,idx:pick(pool),kind:pool===b?'brute':'grunt',left:(k++)%3===2}); lock.pending++; } }); }
+  const SQ=[];
+  let boss=null;
+  // ---------- physics/update
+  function stepActor(a){ a.t++; if(a.flash>0) a.flash--; if(a.inv>0) a.inv--; if(a.chainT>0) a.chainT--;
+    if(a.state==='attack'){ const mv=a.mv; if(mv.move&&a.t>=mv.start&&a.t<mv.start+mv.act) a.vx=a.face*mv.move; else if(mv.move) a.vx*=.8; else a.vx*=.7; a.vz=0;
+      if(mv.aoe&&a.t===mv.start){ fx.add({t:'ring',x:a.x,y:GROUND+a.z-60,r:30,vr:22,max:18,col:COLOR[a.idx],lw:16}); shake=Math.max(shake,a===P?12:10); if(a.boss) sfx('tigerclaw',.8,.5); }
+      doHits(a);
+      if(mv.air){ if(a.y>=0&&a.t>4){ a.state='idle'; a.mv=null; } }
+      else if(a.t>=mv.start+mv.act+mv.rec){ a.state='idle'; a.mv=null; if(a.chainB&&a.chainB<3){ a.chainB++; start(a,'bcombo',EM); } else a.chainB=0; } }
+    else if(a.state==='hit'){ a.vx*=.8; if(a.t>16){ a.state='idle'; } }
+    else if(a.state==='down'){ a.vx*=a.y<0?.98:.82; if(a.t>(a.hp<=0?40:46)){ if(a.hp<=0){ die(a); return; } a.state='rise'; a.t=0; a.inv=24; } }
+    else if(a.state==='rise'){ if(a.t>20){ a.state='idle'; } }
+    else if(a.state==='jump'){ if(a.y>=0&&a.t>4){ a.state='idle'; a.vx=0; } }
+    // motion
+    a.x+=a.vx; a.z=clamp(a.z+(a.state==='walk'?a.vz:0),ZMIN,ZMAX);
+    if(a.y<0||a.vy<0){ a.vy+=.85; a.y=Math.min(0,a.y+a.vy); if(a.y>=0){ a.vy=0; if(a.state==='down'&&a.t<20){ a.vy=-4; a.y=-1; shake=Math.max(shake,3); } } }
+    if(a.state==='walk') a.x+=0; const L0=lock?lock[0]+40:40, R0=lock?lock[1]-40:LEN-40;
+    if(a===P) a.x=clamp(a.x,Math.max(L0,cam.x-HALF+50),Math.min(R0,cam.x+HALF-50)); else if(a.state!=='walk') a.x=clamp(a.x,-400,LEN+400); }
+  function die(a){ if(a===P){ P.lives--; if(P.lives>=0&&P.lives<99){ if(P.lives<0) return; }
+      if(P.lives<0){ gameOver(); return; } P.hp=P.max; P.state='rise'; P.t=0; P.inv=150; P.meter=Math.min(100,P.meter+30); center('GET UP!',60,1100,'#9cff6a'); sfx('tigerlogo1',.7); return; }
+    a.dead=true; KOs++; a.shadow.remove(); a.bar&&a.bar.remove(); const coins=a.boss?0:a.kind==='brute'?12:5; if(coins){ addCoins(coins); coinsRun+=coins; popNum(a.x,GROUND+a.z-160,'+'+coins+'🪙','#ffd040'); }
+    if(!a.boss&&Math.random()<(a.kind==='brute'?.55:.25)) dropItem(a.x,a.z);
+    for(let q=0;q<14;q++){ const an=Math.random()*6.28; fx.add({t:'spark',x:a.x,y:GROUND+a.z-50,vx:Math.cos(an)*6,vy:Math.sin(an)*6-2,max:24,col:COLOR[a.idx],w:5}); }
+    if(a.boss) bossDown(a); }
+  function pickups(){ for(let i=ITEMS.length-1;i>=0;i--){ const it=ITEMS[i]; it.t++; if(it.y<0||it.vy<0){ it.vy+=.6; it.y=Math.min(0,it.y+it.vy); }
+      if(it.t>15&&Math.abs(it.x-P.x)<50&&Math.abs(it.z-P.z)<26&&P.state!=='dead'){ const T=ITEM_T[it.k];
+        if(it.k==='meat'||it.k==='chick'){ P.hp=Math.min(P.max,P.hp+T[1]); popNum(P.x,GROUND+P.z-170,'+'+T[1]+' HP','#9cff6a'); }
+        else if(it.k==='coin'||it.k==='bag'){ addCoins(T[1]); coinsRun+=T[1]; popNum(P.x,GROUND+P.z-170,'+'+T[1]+'🪙','#ffd040'); }
+        else if(it.k==='gem'){ P.meter=Math.min(100,P.meter+T[1]); popNum(P.x,GROUND+P.z-170,'RAGE +50','#ffb040'); }
+        else if(it.k==='power'){ P.power=60*12; center('DOUBLE DAMAGE!',50,1100,'#ffee55'); }
+        else if(it.k==='life'){ P.lives++; popNum(P.x,GROUND+P.z-170,'+1 LIFE','#ff5a7a'); }
+        sfx('tigerlogo1',.45,1.4); it.el.remove(); ITEMS.splice(i,1); continue; }
+      if(it.t>60*20){ it.el.style.opacity=(it.t>60*22?0:(Math.floor(it.t/6)%2?.3:1)); if(it.t>60*22){ it.el.remove(); ITEMS.splice(i,1); } } } }
+  function tick(){ frame++; if(buf) for(const k in buf) if(buf[k]>0) buf[k]--;
+    if(hitstop>0){ hitstop--; return; }
+    control(); stepActor(P); if(P.hp<=0&&P.state!=='down'&&P.state!=='dead'){ P.state='down'; P.t=0; P.vy=-8; }
+    if(P.state==='down'&&P.hp<=0&&P.t>40){ die(P); }
+    if(P.power>0){ P.power--; }
+    for(const f of foes){ if(f.dead) continue; think(f); stepActor(f); }
+    for(let i=0;i<foes.length;i++) for(let j=i+1;j<foes.length;j++){ const a=foes[i], c=foes[j]; if(a.dead||c.dead) continue; const dx=c.x-a.x, dz=c.z-a.z; if(Math.abs(dx)<50&&Math.abs(dz)<18){ const p=(50-Math.abs(dx))*.06*(Math.sign(dx)||1); a.x-=p; c.x+=p; } }
+    for(const f of foes){ if(f.dead||f.state==='down'||P.state==='down') continue; const dx=f.x-P.x; if(Math.abs(dx)<62&&Math.abs(f.z-P.z)<20){ const p=(62-Math.abs(dx))*.5*(Math.sign(dx)||-P.face); f.x+=p; } }
+    pickups();
+    for(let i=foes.length-1;i>=0;i--) if(foes[i].dead) foes.splice(i,1);
+    // waves
+    for(let i=SQ.length-1;i>=0;i--) if(frame>=SQ[i].at){ const q=SQ.splice(i,1)[0]; spawnFoe(q.idx,q.kind,q.left); if(lock&&lock.pending) lock.pending--; }
+    if(phase==='play'){ if(lock===null&&wave+1<WAVES.length&&P.x>=WAVES[wave+1].at-200) startWave(wave+1);
+      if(lock&&!WAVES[wave].boss&&!lock.pending&&!SQ.length&&!foes.length){ lock=null; goT=150; center('GO!',70,900,'#ffd040'); sfx('tigerlogo1',.5,1.2); } }
+    if(goT>0) goT--; $('.hGo').style.display=phase==='play'&&lock===null&&wave+1<WAVES.length&&!foes.length?'':'none';
+    // camera
+    const L0=lock?lock[0]:0, R0=lock?lock[1]:LEN; const tx=clamp(P.x+P.face*80,L0+HALF,R0-HALF); cam.x+=(tx-cam.x)*.09; }
+  function bossDown(a){ phase='clear'; $('.hBoss').style.display='none'; center('K.O.!',120,1600,'#ff4a3a'); flashScreen('#ffffffcc'); sfx('tigerlogo',1); shake=16;
+    foes.forEach(f=>{ if(!f.dead){ f.hp=0; f.state='down'; f.t=0; } });
+    later(2400,()=>{ if(scene===S) chapterClear(); }); }
+  function chapterClear(){ const Hs=HERO.load(), first=!Hs.clr[ch], secs=Math.round((Date.now()-t0)/1000); const bonus=Math.round((200+ch*120)*(first?1:.35)); addCoins(bonus);
+    Hs.clr[ch]=true; Hs.un=Math.max(Hs.un,Math.min(5,ch+2)); if(!Hs.best[ch]||secs<Hs.best[ch]) Hs.best[ch]=secs; HERO.save(Hs);
+    const box=div('opts',hud); box.classList.add('big'); Object.assign(box.style,{left:'340px',top:'150px',width:'600px',height:'auto',textAlign:'center'});
+    box.innerHTML=`<h2>CHAPTER ${ch+1} CLEAR!</h2><div style="font:bold 18px Arial;color:#f3e9d2;line-height:1.9">${C.bname} is down.<br>KOs: <b>${KOs}</b> · Time: <b>${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}</b><br>Coins found: <b style="color:#ffd040">🪙 ${coinsRun}</b><br>Chapter bonus: <b style="color:#ffd040">🪙 ${bonus}</b>${first?' <small>(first clear)</small>':''}</div>
+      <div style="margin-top:16px;font:900 18px Arial;color:#ffd76a">${ch<4?'J — NEXT CHAPTER   ·   Esc — HERO MENU':'J — THE ENDING'}</div>`;
+    phase='done'; sfx('tigerlogo1',1); S.onKey=(k,nav)=>{ if(nav==='ok'||k==='j') wipe(()=>ch<4?sceneHeroStory(heroIdx,ch+1,false):sceneHeroStory(heroIdx,4,true)); else if(nav==='back') wipe(()=>sceneHeroMenu()); }; }
+  function gameOver(){ phase='over'; P.state='dead'; center('GAME OVER',110,99999,'#ff4a3a');
+    const box=div('opts',hud); box.classList.add('big'); Object.assign(box.style,{left:'390px',top:'380px',width:'500px',height:'auto',textAlign:'center'});
+    box.innerHTML=`<div style="font:900 18px Arial;color:#f3e9d2;line-height:1.8">You kept 🪙 ${coinsRun} coins.<br><span style="color:#ffd76a">J — TRY THE CHAPTER AGAIN   ·   Esc — HERO MENU</span></div>`;
+    S.onKey=(k,nav)=>{ if(nav==='ok'||k==='j') wipe(()=>sceneHero(heroIdx,ch)); else if(nav==='back') wipe(()=>sceneHeroMenu()); }; }
+  // ---------- drawing
+  function poseFor(a){ const t=a.t;
+    switch(a.state){ case 'walk': return [POSE.walk(frame/60*1.3,1),.25]; case 'jump': return [a.vy<0?POSE.jumpUp:POSE.jumpDown,.2]; case 'block': return [POSE.block,.35];
+      case 'hit': return [{...POSE.hit,x:POSE.hit.x+Math.sin(t*1.5)*4},.5]; case 'down': case 'dead': return [POSE.ko,.15]; case 'rise': return [POSE.rise,.2];
+      case 'attack': { const m=a.mv; if(m.air) return [P2(m.pose,t+12),.5]; if(t<m.start) return [P2(m.wind,t),.35]; return [P2(m.pose,t),.55]; } }
+    return [POSE.fight(frame/60+(a.team?a.x*.01:0)),.18]; }
+  function drawActor(a){ const [p,k]=poseFor(a); a.pup.blend(withRest(p),k); const zs=1+a.z/420, y=GROUND+a.z+a.y, sc=a.scale*zs;
+    const tele=a.team&&a.state==='attack'&&a.t<a.mv.start&&Math.floor(a.t/3)%2===0;
+    const blink=(a.inv>0&&a===P&&Math.floor(frame/4)%2)||(a.state==='down'&&a.hp<=0&&a.t>20&&Math.floor(frame/3)%2);
+    a.pup.draw(a.x,y,sc,a.face,{flash:a.flash>0?.8:tele?.45:0,alpha:blink?.35:1,bright:a.team&&!a.boss?.82:1,glow:a.boss?[255,40,20,.45]:a===P&&P.power>0?[255,240,80,.6]:null});
+    Object.assign(a.shadow.style,{left:(a.x-55*zs)+'px',top:(GROUND+a.z-11)+'px',transform:`scale(${zs*(1+a.y/300)})`});
+    if(a.bar){ const show=a.hp<a.max&&!a.dead; a.bar.style.display=show?'':'none'; if(show){ Object.assign(a.bar.style,{left:(a.x-35)+'px',top:(y-240*sc)+'px'}); a.bar.firstChild.style.width=(a.hp/a.max*100)+'%'; } } }
+  function render(){ const sx=shake?(Math.random()-.5)*shake:0, sy=shake?(Math.random()-.5)*shake:0; if(shake>0) shake=Math.max(0,shake-.6);
+    world.style.transform=front.style.transform=`translate(${640+sx}px,${360+sy}px) scale(${cam.z}) translate(${-cam.x}px,${-cam.y}px)`;
+    GLR.cam=[cam.x,cam.y,cam.z,sx]; if(st3d) STAGE.draw(sec,cam,[sx,sy]); GLR.clear();
+    crates.forEach(c=>{ if(c.hp<=0) return; const j=c.shake>0?(Math.random()-.5)*c.shake:0; if(c.shake>0) c.shake--; Object.assign(c.el.style,{left:(c.x-32+j)+'px',top:(GROUND+c.z-58)+'px',zIndex:Math.round(c.z+100)}); });
+    ITEMS.forEach(it=>{ Object.assign(it.el.style,{left:(it.x-25)+'px',top:(GROUND+it.z-46+it.y+Math.sin(frame*.1+it.x)*3)+'px'}); });
+    [P,...foes].filter(a=>!a.dead).sort((a,c)=>a.z-c.z).forEach(drawActor);
+    fx.step(); fx.draw(GLR.cam); backFx.draw(GLR.cam);
+    $('.hHp').style.width=(P.hp/P.max*100)+'%'; $('.hRg').style.width=P.meter+'%'; $('.hRg').style.boxShadow=P.meter>=100?'0 0 12px #ffb000':'';
+    $('.hLives').textContent='❤'.repeat(Math.max(0,Math.min(P.lives,6)))+(P.lives>6?' ×'+P.lives:''); $('.hCoins').textContent='🪙 '+coinsRun; $('.hKos').textContent='KOs '+KOs;
+    const pw=$('.hPow'); pw.style.display=P.power>0?'':'none'; if(P.power>0) pw.textContent='⚡ DOUBLE DAMAGE '+Math.ceil(P.power/60)+'s';
+    if(boss&&!boss.dead) $('.hBossHp').style.width=(boss.hp/boss.max*100)+'%'; }
+  // ---------- pause
+  let pauseEl=null; function togglePause(){ paused=!paused; if(paused){ pauseEl=div('opts',hud); pauseEl.classList.add('big'); Object.assign(pauseEl.style,{left:'440px',top:'230px',width:'400px',height:'auto',textAlign:'center'});
+      pauseEl.innerHTML='<h2>PAUSED</h2><div style="font:900 18px Arial;color:#ffd76a;line-height:2">P / J — RESUME<br>Esc — QUIT TO HERO MENU</div>'; } else if(pauseEl){ pauseEl.remove(); pauseEl=null; } }
+  S.onKey=(k,nav)=>{ if(phase==='play'||phase==='clear'){ if(k==='p'||(paused&&(nav==='ok'||k==='j'))){ togglePause(); return; } if(nav==='back'||k==='escape'){ if(paused){ wipe(()=>sceneHeroMenu()); } else togglePause(); } } };
+  S.frame=(dt,s2)=>{ sec=s2; if(!paused&&(phase==='play'||phase==='clear'||phase==='done'||phase==='over')){ acc+=Math.min(dt,.1)*1000; while(acc>=1000/60){ tick(); acc-=1000/60; } } render(); };
+  // ---------- start (wait for the 3D models)
+  const ids=[heroIdx,C.boss,...C.grunts,...C.brutes]; const ov=text('Loading 3D models…',0,320,1280,50,34,'#fff'); ov.style.cssText+=';font-style:italic;font-weight:900;text-shadow:3px 3px 0 #000'; paused=true;
+  T3D.need(ids).then(()=>{ if(scene!==S) return; ov.remove(); paused=false; center('CHAPTER '+(ch+1),70,1400,'#ffd040'); later(1300,()=>{ if(scene===S) center('FIGHT!',90,1000,'#fff'); }); $('.hGo').style.display=''; });
+}
+
 // ---------------------------------------------------------------- HELP: report bugs & glitches · updates · quick fixes
 const GAME_AUTHOR='KILLERMJKO';
 function set2Css(){
