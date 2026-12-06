@@ -298,7 +298,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?2*t*t:
 const frameEl=document.getElementById('frame'), stage=document.getElementById('scene'), curtain=document.getElementById('curtain');
 let viewScale=1;
 let QMAX=2, FXCAP=520;
-const GAME_VERSION='8.24', GAME_NOTES='DEVELOPER & NORMAL EDITIONS: official new moves, animations and balance changes now arrive with game updates (OfficialContent.js) for every player · online only pairs players with the same content · NEW MOVES: in the Animation Creator (Settings → System → ANIMATIONS) give a beast a brand-new move — name, input (U / I buttons, ↓↘→ commands, the J chain…), frames, damage, hitbox, projectile and its own animation · works in every offline mode, online uses the original movesets · NEW ANIMATION CREATOR (Settings → System → ANIMATIONS): make your own animations on the real 3D beasts — replace any move, stance, walk or victory pose for one beast or all, save them into the game or export .bkanim files to share · SMOOTHER & FASTER: AUTO graphics now tunes quality step by step to hold 60 FPS and remembers what fits your PC · empty screen layers are skipped · your main beast loads in the background on the menu · NEW CharacterData folder: every beast\'s moveset, frame data, damage, hitboxes and animation poses — edit them for offline play (online always uses the original data) · NEW HERO MODE (Arcade → Hero Mode): a story beat-’em-up with 5 chapters, enemy packs, bosses, items and Beast Coins · Welcome screen for new players: your name + your MAIN beast (change it in Settings → System → PROFILE) · JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
+const GAME_VERSION='8.24', GAME_NOTES='NEW HERO MODE (Arcade → Hero Mode): a story beat-’em-up with 5 chapters, enemy packs, bosses, items and Beast Coins · Welcome screen for new players: your name + your MAIN beast (change it in Settings → System → PROFILE) · JOYSTICK SETUP in Settings → System: choose sticks / D-pad, dead zone, flip, or teach directions · Sharper main-menu heads · HELP panel on the main menu (H): report bugs & glitches, updates, quick fixes · PROMOTION & DEMOTION MATCHES (a demotion online also costs skill points) · ONLINE SKILLS: Damage, Speed, Health, Defense, Smartest, Beastness — earned in ranked online, capped by your rank · DLC.RAP support · FRIENDS: add friends in the Online Lobby (F), see when they are online, invite them to fight from anywhere · New ONLINE LOBBY: challenge anybody (no Claude needed) · Beasts always use their 3D models (no more flat pictures while loading) · Every match is recorded: watch it again in PRACTICE → REPLAYS · WHO\'S ONLINE on the main menu (Y) · Live online leaderboard · CPU VS CPU in Versus · DLC stages unlock in SHOP → DLC STAGES (10,000 to 50,000 Beast Coins) · TAG TEAM online (rooms, lobby, ranked) + Ghost Mode · Controller 1 / 2 can be Player 1 or Player 2 · Settings now save and load · CAMERA ZOOM setting: Normal, Close or Far (also C on the pause screen) · DLC beasts unlock in SHOP → DLC BEASTS (50,000 to 1,000,000 Beast Coins) · Create a Beast unlocks for 10,000,000 Beast Coins · Update alerts from GitHub · DLC BEASTS: Shark, Crocodile, Kangaroo, Toucan, Panda and Monkey (Q / E on Beast Select) · SHARK now has his full moveset + 8 more DLC slots coming soon · DLC movesets coming soon';
 // ---------------------------------------------------------------- UPDATES FROM GITHUB
 // The Update Manager writes version.json to this repo and stamps GAME_VERSION / UPDATE_REPO below on every publish.
 const UPDATE_REPO='killerstudiox-hash/BEAST-KILLER-UPDATES-', UPDATE_BRANCH='main';
@@ -426,14 +426,9 @@ try{ const sv=JSON.parse(localStorage.getItem('bk_settings')||'{}'); for(const k
 SET.diff=clamp(SET.diff|0,0,5); SET.gfx=clamp(SET.gfx|0,0,3); SET.rounds=clamp(SET.rounds|0,0,3); SET.fps=clamp(SET.fps|0,0,FPS_LIST.length-1); SET.cam=clamp(SET.cam|0,0,CAMS.length-1); ['fx','flash','slow','replay','mblur','pad1','pad2','netTag'].forEach(k=>SET[k]=SET[k]?1:0);
 function saveSet(){ try{ localStorage.setItem('bk_settings',JSON.stringify(SET)); }catch(e){} }
 let STAGE_Q=1, WEATHER_X=1;
-// AUTO graphics: the game lowers or raises render quality one step at a time to hold a smooth 60 FPS, and remembers the level that fits this PC
-const AUTO_LV=[{q:2,fx:520,st:0,wx:1},{q:1.5,fx:430,st:.9,wx:.8},{q:1.25,fx:340,st:.8,wx:.6},{q:1,fx:260,st:.68,wx:.45},{q:.85,fx:200,st:.58,wx:.3},{q:.72,fx:160,st:.5,wx:.25}];
-var autoLv=0, _coolT=0, _wN=0, _lvLock=-1, _upTry=0; try{ autoLv=Math.max(0,Math.min(AUTO_LV.length-1,+localStorage.getItem('bk_autolv')||0)); }catch(e){}
-function setAutoLv(l,save=true){ autoLv=l; const g=AUTO_LV[l]; QMAX=g.q; FXCAP=g.fx; STAGE_Q=g.st; WEATHER_X=g.wx; if(window.STAGE){ STAGE.wx=g.wx; STAGE.lowSky=l>=4; } if(save) try{ localStorage.setItem('bk_autolv',String(l)); }catch(e){} if(typeof fit==='function'&&typeof GLR!=='undefined'&&typeof T3D!=='undefined') try{ fit(); }catch(e){} _coolT=performance.now()+2500; }
 function applyGfx(){ const g=GFX[SET.gfx];
-  if(g==='AUTO'){ setAutoLv(autoLv,false); return; }
   if(g==='LOW'){ QMAX=1; FXCAP=200; STAGE_Q=.55; WEATHER_X=.3; } else if(g==='MEDIUM'){ QMAX=1.25; FXCAP=340; STAGE_Q=.8; WEATHER_X=.6; } else { QMAX=2; FXCAP=520; STAGE_Q=0; WEATHER_X=1; }
-  if(window.STAGE){ STAGE.wx=WEATHER_X; STAGE.lowSky=g==='LOW'; } if(typeof fit==='function'&&typeof GLR!=='undefined'&&typeof T3D!=='undefined') try{ fit(); }catch(e){} }
+  if(window.STAGE){ STAGE.wx=WEATHER_X; STAGE.lowSky=g==='LOW'; } if(typeof fit==='function'&&window.GLR) try{ fit(); }catch(e){} }
 const SOLEK={0:.0449,1:.0516,2:.0477,3:.0415,4:.0388,5:.0392,6:.029,7:.0431,8:.0392,9:.034,10:.0365,12:.0448};   // per-beast ankle-to-sole, measured from the rendered models
 function fit(){ viewScale=Math.min(innerWidth/1280,innerHeight/720); frameEl.style.transform=`scale(${viewScale})`; GLR.resize(); T3D.resize(); if(window.STAGE) STAGE.resize(STAGE_Q?STAGE_Q/(devicePixelRatio||1):QMAX<2?.75/(devicePixelRatio||1):viewScale); document.querySelectorAll('canvas').forEach(c=>c._fx&&c._fx.resize()); }
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -442,7 +437,7 @@ const imgs={};
 let scene=null;
 function clearScene(){
   if(scene){ scene.timers.forEach(t=>{clearTimeout(t);clearInterval(t);}); scene.dead=true; }
-  stage.innerHTML=''; stage.onclick=null; PAD.p2ok=false; _coolT=Math.max(_coolT,performance.now()+2000); if(GLR.ok) GLR.cam=[640,360,1,0]; scene={timers:new Set(),onKey:null,frame:null}; return scene;
+  stage.innerHTML=''; stage.onclick=null; PAD.p2ok=false; if(GLR.ok) GLR.cam=[640,360,1,0]; scene={timers:new Set(),onKey:null,frame:null}; return scene;
 }
 function later(ms,fn){ const s=scene; const t=setTimeout(()=>{s.timers.delete(t); if(!s.dead) fn();},ms); s.timers.add(t); return t; }
 function every(ms,fn){ const s=scene; const t=setInterval(()=>{ if(!s.dead) fn(); },ms); s.timers.add(t); return t; }
@@ -564,10 +559,6 @@ addEventListener('gamepaddisconnected',()=>{ try{ toast('🎮 Controller disconn
 requestAnimationFrame(()=>PAD.poll());
 
 // ====================================================================== WebGL puppet renderer
-// a WebGL layer that drew nothing for a few frames is skipped and hidden until something is drawn on it again
-function lazyLayer(o){ const gl=o.gl; o._drew=true; o._idle=0;
-  for(const f of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']) if(gl[f]){ const g=gl[f].bind(gl); gl[f]=function(...a){ if(!o._drew){ o._drew=true; if(o.c.style.visibility) o.c.style.visibility=''; } return g(...a); }; } }
-function lazyClear(o){ if(o._drew===undefined) return true; if(o._drew){ o._drew=false; o._idle=0; return true; } if(++o._idle===3) o.c.style.visibility='hidden'; return false; }
 const GLR={
   ok:false,
   init(){
@@ -577,7 +568,7 @@ const GLR={
   },
   _init(){
     const c=document.createElement('canvas'); c.className='full'; this.c=c;
-    const gl=c.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true}); if(!gl) return; this.gl=gl; lazyLayer(this);
+    const gl=c.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true}); if(!gl) return; this.gl=gl;
     const sh=(t,s)=>{ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
     const p=gl.createProgram();
     gl.attachShader(p,sh(gl.VERTEX_SHADER,`attribute vec2 p;attribute vec2 uv;uniform vec4 cam;varying vec2 v;void main(){v=uv;vec2 q=(p-cam.xy)*cam.z+vec2(640.0,360.0)+vec2(cam.w,0.0);vec2 c=q/vec2(1280.0,720.0)*2.0-1.0;gl_Position=vec4(c.x,-c.y,0.0,1.0);}`));
@@ -604,7 +595,7 @@ const GLR={
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     return this.tex[id]=t; },
   attach(parent){ if(this.c) parent.appendChild(this.c); if(T3D.ready) parent.appendChild(T3D.c); },
-  clear(){ T3D.clear(); if(this.simple){ const c=this.ctx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,this.c.width,this.c.height); return; } if(!this.ok||!lazyClear(this)) return; const gl=this.gl; gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); },
+  clear(){ T3D.clear(); if(this.simple){ const c=this.ctx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,this.c.width,this.c.height); return; } if(!this.ok) return; const gl=this.gl; gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); },
   draw(id,verts,uvs,idx,o={}){
     const gl=this.gl,L=this.loc; gl.bindTexture(gl.TEXTURE_2D,this.texture(id));
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vb); gl.bufferData(gl.ARRAY_BUFFER,verts,gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(L.p); gl.vertexAttribPointer(L.p,2,gl.FLOAT,false,0,0);
@@ -635,7 +626,7 @@ const T3D={
     const c=document.createElement('canvas'); c.className='full';
     const gl=c.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true}); if(!gl) return;
     if(typeof DecompressionStream==='undefined') return;
-    this.c=c; this.gl=gl; this.setup(); lazyLayer(this);
+    this.c=c; this.gl=gl; this.setup();
     this.cam=[640,360,1,0]; this.resize(); this.ready=true;
   },
   has(idx){ return this.ready && !!this.models[idx]; },
@@ -726,7 +717,7 @@ const T3D={
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE);
   },
   resize(){ if(!this.c) return; const k=Math.min(QMAX,Math.max(1,(devicePixelRatio||1)*viewScale)); this.c.width=Math.round(1280*k); this.c.height=Math.round(720*k); this.gl.viewport(0,0,this.c.width,this.c.height); },
-  clear(){ if(!this.ready||!lazyClear(this)) return; const gl=this.gl; gl.clearColor(0,0,0,0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); },
+  clear(){ if(!this.ready) return; const gl=this.gl; gl.clearColor(0,0,0,0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); },
   // ---- tiny mat4 helpers (column-major)
   mul(a,b,o=new Float32Array(16)){ for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; },
   axisRot(x,y,z,t){ const c=Math.cos(t),s=Math.sin(t),C=1-c; return new Float32Array([c+x*x*C,y*x*C+z*s,z*x*C-y*s,0, x*y*C-z*s,c+y*y*C,z*y*C+x*s,0, x*z*C+y*s,y*z*C-x*s,c+z*z*C,0, 0,0,0,1]); },
@@ -1176,14 +1167,6 @@ const RAP={ on:false, code:null,
     try{ localStorage.setItem('bk_rap',c); }catch(e){} if(typeof ULTRA!=='undefined') ULTRA=Math.max(ULTRA,4); if(!was&&typeof toast==='function'&&document.getElementById('stage')) toast('🔓 DLC.RAP found — EVERYTHING UNLOCKED'); return true; },
   off(){ this.on=false; this.code=null; try{ localStorage.removeItem('bk_rap'); }catch(e){} } };
 try{ RAP.use(localStorage.getItem('bk_rap'),'saved'); }catch(e){}
-// ---- DEVELOPER EDITION: a signed DEVELOPER.key next to the game (or loaded with the DLC.RAP button) turns on the
-// Animation Creator, new moves, CharacterData editing and the Developer panel. Without it this is the normal edition.
-const DEV={ on:false, code:null,
-  valid(code){ const m=/BKDEV-1-([A-Z0-9]{12})-([0-9a-f]{8})/.exec(String(code||'')); return !!m&&RAP.h('beast-killer|dev|v1|'+m[1]+'|killermjko')===m[2]?m[0]:null; },
-  use(code,from){ const c=this.valid(code); if(!c) return false; const was=this.on; this.on=true; this.code=c; this.from=from||'file'; try{ localStorage.setItem('bk_devkey',c); }catch(e){}
-    if(!was&&typeof toast==='function'&&document.getElementById('stage')) toast('🛠 DEVELOPER EDITION ON'); return true; },
-  off(){ this.on=false; this.code=null; try{ localStorage.removeItem('bk_devkey'); }catch(e){} } };
-try{ DEV.use(localStorage.getItem('bk_devkey'),'saved'); }catch(e){}
 const saveCoins=()=>{ try{ localStorage.setItem(COINK,String(COINS)); localStorage.setItem(OWNK,JSON.stringify(OWNED)); }catch(e){} };
 const addCoins=n=>{ COINS=Math.max(0,COINS+n); saveCoins(); document.querySelectorAll('.coinBadge').forEach(e=>{ if(e.classList.contains('bks-coin')) e.innerHTML='<i></i>'+COINS.toLocaleString()+' BEAST COINS'; else e.textContent=COINS.toLocaleString()+' Beast Coins'; }); };
 const cosPrice=(idx,c)=>{ if(c===0) return 0; const it=COSTUMES.list(idx)[c]; if(it&&it.price) return it.price; return [0,100,250,500][c]||500; };
@@ -1680,7 +1663,7 @@ const withRest=p=>({...REST,...p});
 // ---- 2D particle FX --------------------------------------------------
 class FX{
   constructor(parent,k){ this.c=document.createElement('canvas'); this.c.className='full'; parent.appendChild(this.c); this.c._fx=this; this.ctx=this.c.getContext('2d'); this.p=[]; this.k=1; this.resize(); }
-  resize(){ this.k=Math.min(QMAX,Math.max(1,(devicePixelRatio||1)*viewScale)); this.c.width=1280*this.k; this.c.height=720*this.k; this._empty=false; }
+  resize(){ this.k=Math.min(QMAX,Math.max(1,(devicePixelRatio||1)*viewScale)); this.c.width=1280*this.k; this.c.height=720*this.k; }
   add(o){ o.life=o.life??0; if(SET.fx===1&&(o.t==='spark'||o.t==='dust'||o.t==='glow'||o.t==='ember'||o.t==='ring')) return o; const n=this.p.length; if(n>=FXCAP&&(o.t==='spark'||o.t==='dust'||o.t==='glow'||o.t==='ember')) return o; if(n>=FXCAP*1.4) return o; this.p.push(o); return o; }
   embers(n,area={x:0,y:200,w:1280,h:560},col='255,170,60'){ for(let i=0;i<n;i++) this.add({t:'ember',x:area.x+Math.random()*area.w,y:area.y+Math.random()*area.h,vx:(Math.random()-.5)*.4,vy:-.3-Math.random()*.7,r:1+Math.random()*2.4,max:180+Math.random()*240,col,ph:Math.random()*6}); }
   burst(x,y,col,power=1){
@@ -1702,10 +1685,7 @@ class FX{
     }
   }
   draw(cam=[640,360,1,0]){
-    const c=this.ctx,k=this.k;
-    if(!this.p.length){ if(this._empty) return; this._empty=true; c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,1280,720); this.c.style.visibility='hidden'; return; }      // nothing to draw: skip the layer
-    if(this._empty){ this._empty=false; this.c.style.visibility=''; }
-    c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,1280,720);
+    const c=this.ctx,k=this.k; c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,1280,720);
     const z=cam[2]; c.setTransform(k*z,0,0,k*z,k*(640+cam[3]-cam[0]*z),k*(360-cam[1]*z));
     for(const o of this.p){ const f=1-o.life/o.max;
       if(o.t==='pillar'){ c.save(); c.globalCompositeOperation='source-over'; c.shadowColor='#4aa0ff'; c.shadowBlur=26;      // a column of blue energy shooting up from the ground
@@ -1807,15 +1787,10 @@ function glowSprite(col){ let g=_glowCache.get(col); if(g) return g; g=document.
   gr.addColorStop(0,'rgba(255,255,255,1)'); try{ gr.addColorStop(.3,col); }catch(e){ gr.addColorStop(.3,'rgba(255,200,120,.6)'); } gr.addColorStop(1,'rgba(0,0,0,0)'); x.fillStyle=gr; x.fillRect(0,0,128,128);
   if(_glowCache.size>200) _glowCache.clear(); _glowCache.set(col,g); return g; }
 let _slowN=0, _fastN=0;
-var _wStart=0;
-function watchSpeed(dt){                       // AUTO graphics: measure real FPS every 1.5 s and step quality down (or carefully back up)
-  if(GFX[SET.gfx]!=='AUTO') return;
-  const now=performance.now();
-  if(now<_coolT){ _wN=0; _wStart=now; return; }                  // ignore loading hitches right after a scene change / quality change
-  _wN++; const el=(now-_wStart)/1000; if(el<1.5) return;
-  const fps=_wN/el, cap=fpsCap(), want=Math.min(cap&&cap<60?cap:60,MON_HZ||60)*.9; _wN=0; _wStart=now;
-  if(fps<want){ _fastN=0; if(autoLv<AUTO_LV.length-1&&(fps<want*.5||++_slowN>=2)){ _slowN=0; if(_upTry) _lvLock=autoLv; _upTry=0; setAutoLv(autoLv+1); } }      // very slow: step down right away
-  else { _slowN=0; if(autoLv>0&&autoLv-1>_lvLock&&++_fastN>=12){ _fastN=0; _upTry=1; setAutoLv(autoLv-1); } else if(_upTry&&_fastN>=3) _upTry=0; }
+function watchSpeed(dt){                       // drop to a lighter quality level if the machine can't keep 60fps
+  const cap=fpsCap(), lim=cap&&cap<60?1.4/cap:0.024;      // a low frame-rate cap is not a slow PC
+  if(dt>lim) _slowN++; else _slowN=Math.max(0,_slowN-.5);
+  if(_slowN>45&&QMAX>1&&SET.gfx===0){ QMAX=1; FXCAP=280; STAGE_Q=.7; if(window.STAGE) STAGE.wx=.5; _slowN=0; fit(); }
 }
 let lastT=performance.now();
 let _rafPrev=0, _rafD=[], _lastDraw=0;
@@ -1828,9 +1803,7 @@ function tick(now){ if(window.BK_HANDOFF) return; requestAnimationFrame(tick);
   const dt=Math.min(.1,(now-lastT)/1000); lastT=now; if(!document.hidden) watchSpeed(dt); if(scene&&scene.frame) scene.frame(dt,now/1000); }
 
 // ====================================================================== boot
-const ANIMPREV=/[?&]animpreview\b/.test(location.search);
 function boot(){
-  if(ANIMPREV) return boot2();
   if(!window.BK_LIVE&&!/github\.io$/.test(location.hostname)){ let L=null; try{ L=JSON.parse(localStorage.getItem('bk_live')||'null'); }catch(e){}
     if(L&&L.sha&&vcmp(L.v,GAME_VERSION)>0&&navigator.onLine!==false){ clearScene(); const g=div('gate'); const t=div('',g); t.textContent='Loading update v'+String(L.v).slice(0,12)+'…';
       GH.launch(L.sha,L.v).then(ok=>{ if(!ok) boot2(); }).catch(()=>boot2()); return; } }
@@ -1839,18 +1812,14 @@ function boot2(){
   clearScene();
   const g=div('gate'); const t=div('',g); t.textContent='Loading…'; const bw=div('barw',g), bi=document.createElement('i'); bw.appendChild(bi);
   const load=src=>new Promise(r=>{ const s=document.createElement('script'); s.src=src; s.onload=s.onerror=r; document.head.appendChild(s); });
-  load('DLC.RAP').then(()=>{ if(window.BK_RAP) RAP.use(window.BK_RAP,'folder'); }).then(()=>load('DEVELOPER.key')).then(()=>{ if(window.BK_DEV) DEV.use(window.BK_DEV,'folder'); })
-    .then(()=>load('OfficialContent.js')).then(()=>{ try{ OFFICIAL.apply(); }catch(e){ console.warn('official content',e); } CANIM.install(); CMOVE.reload(); }).then(()=>load('assets.js')).then(()=>load('stages.js')).then(()=>{ try{ STAGE.init(); applyGfx(); }catch(e){ console.warn('3D stages unavailable',e); } })
+  load('DLC.RAP').then(()=>{ if(window.BK_RAP) RAP.use(window.BK_RAP,'folder'); }).then(()=>load('assets.js')).then(()=>load('stages.js')).then(()=>{ try{ STAGE.init(); applyGfx(); }catch(e){ console.warn('3D stages unavailable',e); } })
     .then(()=>T3D.init().catch(e=>{ console.warn('3D unavailable, using 2D art',e); T3D.ready=false; }))
-    .then(()=>MODS.load().catch(e=>console.warn('CharacterData not loaded',e)))
-    .then(()=>CANIM.loadFolder().catch(()=>{}))
-    .then(()=>{ try{ gameMods(true); }catch(e){} })
     .then(()=>{ t.textContent='Loading…'; loadImages(g,t,bw,bi); });
 }
 function loadImages(g,t,bw,bi){
   const ids=Object.keys(META); let n=0;
   Promise.all(ids.map(id=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=()=>{ n++; bi.style.width=(n/ids.length*100)+'%'; r(); }; if(window.BK_LIVE&&!/^data:/.test(IMG(id))) i.crossOrigin='anonymous'; i.src=IMG(id); imgs[id]=i; })))
-  .then(()=>{ GLR.init(); fit(); if(ANIMPREV){ g.remove(); sceneAnimPreview(); return; }
+  .then(()=>{ GLR.init(); fit();
     t.textContent='Touch the screen to continue.'; t.className='blinky'; bw.remove();
     const go=()=>{ if(PAD.gate!==go) return; PAD.gate=null; removeEventListener('keydown',go); sceneMenu(false); }; PAD.gate=go;
     g.onclick=go; addEventListener('keydown',go,{once:true}); if(window.BK_GO){ window.BK_GO=0; go(); } });
@@ -1908,7 +1877,7 @@ function menuCss(){ if(document.getElementById('bkMenuCss')) return; const st=do
   document.head.appendChild(st); }
 
 function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
-  const S=clearScene(); if(MODS.E.length&&!MODS.told){ MODS.told=true; later(900,()=>toast('✎ CharacterData: '+MODS.E.length+' edited values in use (offline modes — online uses the original data)')); } later(1200,()=>{ try{ const mn=MAIN.get(); if(mn!==null&&window.T3D&&T3D.ready) T3D.need([mn]).catch(()=>{}); }catch(e){} });
+  const S=clearScene();
   const temple=new Spr(1,717,356); menuCss();
   const has3=!!(window.STAGE&&STAGE.ok), bg3=div('layer'); bg3.style.filter='brightness(.62) saturate(1.15)'; bg3.style.opacity='0'; bg3.style.transition='opacity .9s'; let stId=-1, stT=0, stBusy=false;
   const MSTAGES=[0,1,2,3,4,5,6,7,8,9,10,12,15,16,19,20,21,22];
@@ -1980,7 +1949,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     const hb=M(div('mhint')); Object.assign(hb.style,{top:'92px',left:'24px',width:'auto',padding:'6px 14px',borderRadius:'12px',background:'rgba(0,0,0,.6)',border:'2px solid #4aa8ff',color:'#fff',font:"900 14px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20});
     hb.innerHTML='❓ HELP <small style="font:bold 11px Arial;color:#bbb">· BUGS · UPDATES (H)</small>'; hb.onclick=e=>{ e.stopPropagation(); openHelp(0); };
     const cr=M(div('mhint')); Object.assign(cr.style,{top:'50px',left:'auto',right:'26px',width:'auto',padding:'0',textAlign:'right',color:'#ffd76a',font:"italic 900 15px 'Arial Black',Impact,sans-serif",letterSpacing:'2px',textShadow:'2px 2px 0 #000,0 0 10px rgba(255,170,40,.6)',pointerEvents:'none',zIndex:20});
-    cr.innerHTML='CREATED BY <span style="color:#fff">'+GAME_AUTHOR+'</span>'+(DEV.on?'<br><span style="color:#5ab4ff;font-size:12px">🛠 DEVELOPER EDITION</span>':''); });
+    cr.innerHTML='CREATED BY <span style="color:#fff">'+GAME_AUTHOR+'</span>'; });
   later(300,paintWho); const whoIv=every(1500,()=>{ if(scene!==S){ clearInterval(whoIv); return; } paintWho(); });
   const showUpd=j=>{ if(!GH.newer(j)||updBan||scene!==S) return; updBan=M(div('mhint')); Object.assign(updBan.style,{top:'8px',left:'24px',width:'auto',padding:'8px 16px',borderRadius:'12px',background:'linear-gradient(90deg,#d8202a,#ff7a00)',color:'#fff',font:"900 15px 'Arial Black',sans-serif",letterSpacing:'1px',cursor:'pointer',pointerEvents:'auto',zIndex:20,boxShadow:'0 0 18px rgba(255,90,0,.6)'});
     updBan.textContent='⬆ UPDATE v'+j.version+' AVAILABLE — click or press U'; updBan.onclick=e=>{ e.stopPropagation(); openUpdate(j); }; toast('⬆ Update v'+j.version+' is out — press U'); };
@@ -2012,11 +1981,11 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     const TABS=[['GAMEPLAY',[['AI DIFFICULTY','diff'],['ROUNDS','rounds'],['CAMERA ZOOM','cam'],['SLOW MOTION','slow'],['REPLAYS','replay']]],
       ['VIDEO',[['GRAPHICS','gfx'],['FRAME RATE','fps'],['FULLSCREEN','fs'],['EFFECTS','fx'],['FLASH','flash'],['MOTION BLUR','mblur']]],
       ['AUDIO',[['MUSIC','music'],['SOUND FX','sfx']]],
-      ['SYSTEM',[['PROFILE','prof'],['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['JOYSTICK SETUP','joy'],['GAME UPDATES','upd'],['DLC.RAP','rap'],...(DEV.on?[['ANIMATIONS','anim'],['DEVELOPER','dev']]:[])]]];
+      ['SYSTEM',[['PROFILE','prof'],['CONTROLLER 1 IS','pad1'],['CONTROLLER 2 IS','pad2'],['BUTTON SETUP','pad'],['JOYSTICK SETUP','joy'],['GAME UPDATES','upd'],['DLC.RAP','rap']]]];
     const DESC={diff:'How tough the computer beasts fight.',rounds:'How many rounds win a match.',cam:'How close the camera is in fights.<small>Mid-fight: pause with P, then press C</small>',
-      slow:'Slow motion on big hits and K.O.s.',replay:'Show the K.O. replay at the end of a match.',gfx:'AUTO keeps the game smooth on your PC. Lower it if the game runs slow.',
+      slow:'Slow motion on big hits and K.O.s.',replay:'Show the K.O. replay at the end of a match.',gfx:'Quality of the 3D stages. Lower it if the game runs slow.',
       fps:'Frame-rate limit. MAX = as fast as your monitor can go.',fs:'Fill the whole screen. (F11 works too.)',fx:'Sparks, dust and hit effects.',flash:'Bright screen flashes on big hits. Turn OFF if flashes bother you.',
-      mblur:'Blur trail on fast moves.',dev:'Mark your moves, animations and balance changes as OFFICIAL and export them for the next game update.',anim:'Your own animations and NEW MOVES made with the ANIMATION CREATOR. IMPORT loads .bkanim / .bkmove files — same name updates the old one.',music:'Music volume.',sfx:'Hits, roars and menu sounds.',pad:'',upd:'',pad1:'',pad2:''};
+      mblur:'Blur trail on fast moves.',music:'Music volume.',sfx:'Hits, roars and menu sounds.',pad:'',upd:'',pad1:'',pad2:''};
     let tab=0, sel=0;
     const tabBar=div('stabs',box); const tabEls=TABS.map(([n],q)=>{ const t=div('stab',tabBar); t.textContent=n; t.onclick=ev=>{ ev.stopPropagation(); setTab(q); }; return t; });
     const rowsBox=div('',box);
@@ -2096,15 +2065,8 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
         if(key==='joy'){ const c=div('obtn',w); c.textContent='MAP JOYSTICK / D-PAD'; c.onclick=ev=>{ ev.stopPropagation(); joySetup(); }; return {r,c,key}; }
         if(key==='rap'){ const c=div('obtn',w); const paint=()=>{ c.textContent=RAP.on?'✓ EVERYTHING UNLOCKED':'LOAD DLC.RAP FILE'; c.classList.toggle('ohot',RAP.on); }; paint();
           const fi=document.createElement('input'); fi.type='file'; fi.accept='.rap,.RAP,*/*'; fi.style.display='none'; w.appendChild(fi);
-          fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; f.text().then(t=>{ if(DEV.valid(t)){ DEV.use(t,'loaded'); sfx('tigerlogo1',1); flashScreen('#5ab4ff90'); toast('🛠 DEVELOPER EDITION ON — restart the game to see the developer tools'); fi.value=''; return; } if(RAP.use(t,'loaded')){ sfx('tigerlogo1',1); flashScreen('#ffd04090'); toast('🔓 DLC.RAP accepted — EVERYTHING UNLOCKED'); } else { sfx('tigerclaw',.6,.6); toast('✗ That is not a valid DLC.RAP file'); } paint(); show(); }); fi.value=''; };
+          fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; f.text().then(t=>{ if(RAP.use(t,'loaded')){ sfx('tigerlogo1',1); flashScreen('#ffd04090'); toast('🔓 DLC.RAP accepted — EVERYTHING UNLOCKED'); } else { sfx('tigerclaw',.6,.6); toast('✗ That is not a valid DLC.RAP file'); } paint(); show(); }); fi.value=''; };
           c.onclick=ev=>{ ev.stopPropagation(); if(RAP.on){ toast('DLC.RAP is active ('+(RAP.from==='folder'?'found in the game folder':'loaded')+')'); return; } fi.click(); }; return {r,c,key,fi,paint}; }
-        if(key==='anim'){ const c=div('obtn',w); const n=()=>CANIM.all().length; c.textContent='OPEN CREATOR'; c.style.flex='1'; c.onclick=ev=>{ ev.stopPropagation(); openAnimCreator(); };
-          const im=div('obtn',w); im.textContent='IMPORT'+(n()?' ('+n()+')':''); im.style.flex='0 0 auto';
-          const fi=document.createElement('input'); fi.type='file'; fi.multiple=true; fi.accept='.bkanim,.bkmove,.json'; fi.style.display='none'; w.appendChild(fi);
-          fi.onchange=async()=>{ let ok=0, bad=0; for(const f of [...(fi.files||[])]){ try{ const a=JSON.parse(await f.text()); if(CANIM.add(a)||CMOVE.add(a)) ok++; else bad++; }catch(e){ bad++; } } fi.value='';
-            if(ok){ sfx('tigerlogo1',.8); toast('🎬 '+ok+' animation'+(ok>1?'s / moves':' / move')+' added to the game'+(bad?' · '+bad+' file(s) were not Beast Killer animations':'')); } else toast('✗ That is not a Beast Killer animation (.bkanim)'); im.textContent='IMPORT'+(n()?' ('+n()+')':''); };
-          im.onclick=ev=>{ ev.stopPropagation(); fi.click(); }; return {r,c,key,fi}; }
-        if(key==='dev'){ const c=div('obtn',w); c.textContent='DEVELOPER PANEL'; c.onclick=ev=>{ ev.stopPropagation(); devPanel(); }; return {r,c,key}; }
         if(key==='upd'){ const c=div('obtn',w); c.textContent='CHECK FOR UPDATES'; c.onclick=ev=>{ ev.stopPropagation(); checkUpdate(c); }; return {r,c,key}; }
         const lt=div('oarr',w); lt.textContent='◀'; const c=div('ochoice',w); const rt=div('oarr',w); rt.textContent='▶';
         if(key==='fs') [lt,c,rt].forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); sel=i; toggleFS(); });
@@ -2130,7 +2092,7 @@ function sceneMenu(skipTitle){ try{ PRES.set('menu'); }catch(e){}
     opts=(k,nav)=>{ if(k==='q'||k==='e'||k==='tab'){ setTab(tab+(k==='q'?-1:1)); return; }
       if(nav==='up'||nav==='down'){ sel=(sel+(nav==='down'?1:-1)+els.length)%els.length; show(); sfx('tigerclaw',.2,1.4); }
       else if(nav==='left'||nav==='right'){ const e=els[sel]; if(e.bar){ VOL[e.key]=clamp(Math.round(VOL[e.key]*10+(nav==='right'?1:-1))/10,0,1); saveVol(); show(); sfx('tigerclaw',.4); } else if(e.key==='fs') toggleFS(); else if(CH[e.key]) change(e.key,nav==='right'?1:-1); }
-      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='anim') openAnimCreator(); else if(nav==='ok'&&els[sel].key==='dev') devPanel(); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='joy') joySetup(); else if(nav==='ok'&&els[sel].key==='prof') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
+      else if(nav==='ok'&&els[sel].key==='upd') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='rap'){ els[sel].c.onclick({stopPropagation(){}}); if(!RAP.on) toast('If no file window opened: click LOAD DLC.RAP FILE with the mouse, or put DLC.RAP in the game folder'); } else if(nav==='ok'&&els[sel].key==='pad') padSetup(); else if(nav==='ok'&&els[sel].key==='joy') joySetup(); else if(nav==='ok'&&els[sel].key==='prof') els[sel].c.onclick({stopPropagation(){}}); else if(nav==='ok'&&els[sel].key==='fs') toggleFS();
       else if(nav==='ok'&&CH[els[sel].key]) change(els[sel].key,1); else if(nav==='back') close(); };
     build(); show();
   }
@@ -2981,7 +2943,7 @@ function sceneHeroStory(hero,ch,ending){
   S.frame=dt=>{ fx.step(dt*60); fx.draw(); };
 }
 function sceneHero(heroIdx,ch){
-  const S=clearScene(); S.heroGame=true; gameMods(true); try{ PRES.set('hero',heroIdx); }catch(e){}
+  const S=clearScene(); S.heroGame=true; try{ PRES.set('hero',heroIdx); }catch(e){}
   const C=HERO_CH[ch], LEN=4600, ZMIN=-70, ZMAX=30;
   const st3d=window.STAGE&&STAGE.ok?STAGE.load(C.stage):null; let bgLayer=div('layer'); if(st3d) bgLayer.appendChild(STAGE.c); else bgLayer.style.background='linear-gradient(#335,#113)';
   const world=div('layer'); const backFx=new FX(stage); GLR.attach(stage); const front=div('layer'); const fx=new FX(stage); const hud=div('layer'); hud.style.zIndex=30;
@@ -3211,7 +3173,6 @@ function sceneHero(heroIdx,ch){
 
 // ---------------------------------------------------------------- HELP: report bugs & glitches · updates · quick fixes
 const GAME_AUTHOR='KILLERMJKO';
-function openAnimCreator(){ if(!DEV.on){ toast('The Animation Creator is in the developer edition'); return; } sfx('tigerclaw',.5); wipe(()=>{ location.href='AnimationCreator.html'; }); }
 function set2Css(){
   if(!document.getElementById('set2Css')){ const st=document.createElement('style'); st.id='set2Css'; st.textContent=`
       .opts.set2{left:290px;top:36px;width:700px;height:648px;padding:22px 30px 18px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;border-radius:18px;
@@ -3220,7 +3181,7 @@ function set2Css(){
       .stabs{display:flex;gap:6px;background:rgba(0,0,0,.55);border:2px solid #6a4a14;border-radius:13px;padding:5px;margin-bottom:18px}
       .stab{flex:1;text-align:center;padding:10px 0;border-radius:9px;font:900 15px 'Arial Black',Impact,sans-serif;color:#b9a989;letter-spacing:1.5px;cursor:pointer;transition:all .12s}
       .stab:hover{color:#fff}.stab.on{background:linear-gradient(180deg,#ffd76a,#e09a1a);color:#2a1600;box-shadow:0 2px 10px rgba(255,170,40,.45)}
-      .set2 .orow{display:flex;align-items:center;gap:14px;padding:0 18px;height:46px;margin:0 0 6px;font-size:19px;opacity:.72;border-radius:12px;
+      .set2 .orow{display:flex;align-items:center;gap:14px;padding:0 18px;height:50px;margin:0 0 8px;font-size:19px;opacity:.72;border-radius:12px;
         background:rgba(255,255,255,.045);border:2px solid rgba(255,255,255,.06);box-sizing:border-box;cursor:pointer}
       .set2 .orow.on{opacity:1;background:linear-gradient(90deg,rgba(255,170,40,.22),rgba(255,120,0,.06));border-color:#ffb000;box-shadow:0 0 14px rgba(255,170,40,.25)}
       .set2 .orow b{flex:1;width:auto;white-space:nowrap;letter-spacing:1px}
@@ -3412,7 +3373,7 @@ async function sceneLobby(p1){ p1=OKB(p1); try{ PRES.set('lobby',p1); PRES.start
   addEventListener('pagehide',leave,{once:true});
 }
 // live matchmaking: searching players share presence in the lobby; the two lowest peer labels pair up and get their own room
-let NET_VER=3;
+const NET_VER=3;
 async function sceneMatch(p1){
   const S=clearScene(); playMusic('jungleselect',.45);
   const bg=new Spr(90,642,491); bg.el.style.filter='brightness(.4) saturate(1.3)'; const fx=new FX(stage); fx.embers(40,{x:0,y:100,w:1280,h:620},'120,180,255'); div('vignette');
@@ -4529,113 +4490,6 @@ Object.assign(MOVESETS,{
   22:{cancelInto:[],punch:['pzJab1','pzJab2','pzSmash'],chain:true,low:'pzSit',fwdPunch:'pzBelly',backPunch:'pzBack',xO:'pzStomp',xIf:'pzBop',kick:'pzDouble',fwd:'pzAirBend',dashDown:'pzButt',xI:'pzDrum',dash:'pzBreath',air:'pzAirBelly',special:'pzHado',speed:4.6,jump:-17,armor:.9,style:'Kung-fu panda: bamboo, sit stance, belly bump, morning fart, butt slam & a 10-hit hadouken'}});
 
 const setOf=idx=>MOVESETS[idx]||MOVESETS.default;
-
-// ---------------- CUSTOM ANIMATIONS made with AnimationCreator.html: replace any beast animation with your own.
-// Saved in this game (library), loaded from a .bkanim file (Settings → System → ANIMATIONS) or, in the Windows game,
-// from the Animations folder next to BeastKiller.exe. Same name = the newer one updates the old one. Looks only — no effect on damage.
-const CANIM={map:{},wrapped:{},folder:[],official:[],KEY:'bk_anims',JOINTS:Object.keys(REST),
-  valid(a){ return !!a&&a.type==='beast-killer-animation'&&typeof a.name==='string'&&a.name.length>0&&!!a.target&&typeof a.target.pose==='string'&&Array.isArray(a.keyframes)&&a.keyframes.length>0&&a.keyframes.every(k=>k&&typeof k.frame==='number'&&k.joints&&typeof k.joints==='object'); },
-  saved(){ try{ const L=JSON.parse(localStorage.getItem(this.KEY)||'[]'); return Array.isArray(L)?L.filter(a=>this.valid(a)):[]; }catch(e){ return []; } },
-  store(L){ try{ localStorage.setItem(this.KEY,JSON.stringify(L)); return true; }catch(e){ return false; } },
-  raw(){ try{ const L=JSON.parse(localStorage.getItem(this.KEY)||'[]'); return Array.isArray(L)?L.filter(x=>x&&typeof x==='object'):[]; }catch(e){ return []; } },
-  add(a){ if(!this.valid(a)) return false; const L=this.raw().filter(x=>!(x.type===a.type&&x.name===a.name)); L.push(a); if(!this.store(L)) return false; this.install(); return true; },
-  remove(name){ this.store(this.raw().filter(x=>!(x.type==='beast-killer-animation'&&x.name===name))); this.install(); },
-  async loadFolder(){ if(!DEV.on||location.protocol==='file:') return; try{ const r=await fetch('Animations/list.json',{cache:'no-store'}); if(!r.ok) return; const L=await r.json(); const out=[], mv=[];
-      for(const f of (L.files||[])){ try{ const r2=await fetch('Animations/'+encodeURIComponent(f),{cache:'no-store'}); if(r2.ok){ const a=await r2.json(); if(this.valid(a)){ a._file=f; out.push(a); } else if(CMOVE.valid(a)){ a._file=f; mv.push(a); } else console.warn('Animations: not a Beast Killer animation or move:',f); } }catch(e){ console.warn('Animations: could not read',f,e); } }
-      this.folder=out; CMOVE.folder=mv; this.install(); CMOVE.reload(); }catch(e){} },
-  all(){ const m=new Map(); for(const a of this.official) m.set(a.name,a); if(DEV.on){ for(const a of this.folder) m.set(a.name,a); for(const a of this.saved()) m.set(a.name,a); } return [...m.values()]; },
-  install(){ for(const n in this.wrapped) POSE[n]=this.wrapped[n]; this.wrapped={}; this.map={};
-    for(const a of this.all()){ if(a.enabled===false) continue; const n=a.target.pose; if(!(n in POSE)) continue; (this.map[n]=this.map[n]||[]).push(a); }
-    for(const n in this.map){ const orig=POSE[n]; this.wrapped[n]=orig;      // tag the pose so Puppet.blend knows a custom animation may replace it
-      POSE[n]=typeof orig==='function'?function(...x){ const r=orig.apply(this,x); return r&&typeof r==='object'?{...r,__anim:n}:r; }:{...orig,__anim:n}; } },
-  pick(n,idx){ const L=this.map[n]; if(!L) return null; return L.find(a=>a.target.beast===idx)||L.find(a=>a.target.beast==null||a.target.beast<0)||null; },
-  len(a){ const K=a.keyframes; return Math.max(1,a.length||K[K.length-1].frame||1); },
-  ease(u,e){ u=Math.max(0,Math.min(1,u)); return e==='linear'?u:e==='hold'?0:e==='in'?u*u:e==='out'?1-(1-u)*(1-u):u*u*(3-2*u); },
-  sample(a,f){ const K=[...a.keyframes].sort((x,y)=>x.frame-y.frame), len=this.len(a); f*=(a.speed||1); f=a.loop?((f%len)+len)%len:Math.min(Math.max(0,f),len);
-    let A=K[0], B=K[0]; if(f<=K[0].frame){ A=B=K[0]; } else { let i=0; while(i<K.length-1&&K[i+1].frame<=f) i++; A=K[i]; B=i<K.length-1?K[i+1]:(a.loop?{frame:len,joints:K[0].joints}:K[i]); }
-    const u=B.frame>A.frame?this.ease((f-A.frame)/(B.frame-A.frame),A.ease||'smooth'):0, o={};
-    for(const j of this.JOINTS){ const va=A.joints[j], vb=B.joints[j]; if(va===undefined&&vb===undefined) continue; const x=typeof va==='number'?va:REST[j], y=typeof vb==='number'?vb:REST[j]; o[j]=x+(y-x)*u; } return o; } };
-{ const ob=Puppet.prototype.blend;
-  Puppet.prototype.blend=function(target,k){ const n=target&&target.__anim;
-    if(n){ const a=CANIM.pick(n,this.idx); if(a){ const now=performance.now(), st=this._ca||(this._ca={}); let r=st[n]; if(!r||now-r.last>150) r=st[n]={t0:now,last:now}; r.last=now;      // restarts each time the pose comes back
-        target={...target,...CANIM.sample(a,(now-r.t0)*.06)}; k=Math.max(k,.5); } }
-    return ob.call(this,target,k); }; }
-CANIM.install();
-
-// ---------------- NEW MOVES made with the Animation Creator ("New move"): a name, an input, frame data, damage, hitbox and their own animation.
-// Added to that beast's moveset in OFFLINE modes; ONLINE / GHOST (ranked) matches always use the original movesets.
-const CMOVE={folder:[],E:[],active:false,keys:[],
-  SLOTS:['punch','low','lowBack','fwdPunch','backPunch','kick','fwd','dash','dashDown','air','special','xI','xIf','xId','xIb','xO','xOf','xOd','xOb','qcfJ','qcfK','qcbJ','qcbK','ffJ'],
-  valid(m){ return !!m&&m.type==='beast-killer-move'&&typeof m.name==='string'&&m.name.length>0&&typeof m.beast==='number'&&typeof m.input==='string'&&this.SLOTS.includes(m.input)&&!!m.frameData&&Array.isArray(m.keyframes)&&m.keyframes.length>0; },
-  saved(){ try{ const L=JSON.parse(localStorage.getItem(CANIM.KEY)||'[]'); return Array.isArray(L)?L.filter(a=>this.valid(a)):[]; }catch(e){ return []; } },
-  add(a){ if(!this.valid(a)) return false; const L=CANIM.raw().filter(x=>!(x.type===a.type&&x.beast===a.beast&&x.name===a.name)); L.push(a); if(!CANIM.store(L)) return false; this.reload(); return true; },
-  all(){ if(!DEV.on) return []; const m=new Map(); for(const a of this.folder) m.set(a.beast+'|'+a.name,a); for(const a of this.saved()) m.set(a.beast+'|'+a.name,a); return [...m.values()].filter(a=>a.enabled!==false&&MOVESETS[a.beast]); },
-  id(m){ return 'cm'+m.beast+'_'+m.name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,32); },
-  n(v,lo,hi,d){ v=+v; return isFinite(v)?Math.min(hi,Math.max(lo,v)):d; },
-  make(c){ const F=c.frameData||{}, D=c.damage||{}, H=c.hitbox||{}, X=c.effects||{}, k=this.id(c);
-    const m={name:c.name.slice(0,40),custom:true,start:Math.round(this.n(F.startup,1,120,8)),active:Math.round(this.n(F.activeFrames,1,120,4)),rec:Math.round(this.n(F.recovery,0,180,14)),
-      dmg:this.n(D.damage,0,120,8),stun:Math.round(this.n(D.hitstun,0,200,20)),push:this.n(D.pushback,-120,120,8),meter:this.n(D.meterGain,0,100,10),
-      range:this.n(H.reach,0,2000,300),h:this.n(H.hitHeight,.05,1.2,.55),wind:k,pose:k};
-    const hits=Math.round(this.n(D.hits,1,30,1)); if(hits>1){ m.hits=hits; m.gap=Math.round(this.n(D.framesBetweenHits,1,60,Math.max(2,Math.floor(m.active/hits)))); if(D.finalHitDamage) m.finalDmg=this.n(D.finalHitDamage,0,200,m.dmg); }
-    if(H.frontOnly===false) m.aoe=true; if(H.groundOnly) m.groundOnly=true;
-    if(X.knockdown) m.kd=true; const lh=this.n(X.launchHeight,0,40,0); if(lh) m.launch=-lh;
-    const vx=this.n(X.forwardSpeed,-30,40,0); if(vx) m.vx=vx; const hop=this.n(X.jump,0,30,0); if(hop) m.hop=-hop;
-    if(X.projectile&&X.projectile.on){ const P=X.projectile; m.proj={speed:this.n(P.speed,2,40,14),count:Math.round(this.n(P.count,1,5,1)),color:/^#[0-9a-f]{3,8}$/i.test(P.color||'')?P.color:'#ffb030'}; if(P.ground) m.proj.ground=true; }
-    if(c.input==='air') m.air=true;
-    MOVES[k]=m;                                                   // the move itself (its animation is POSE[k], timed from the start of the move)
-    const anim={keyframes:c.keyframes,length:m.start+m.active+m.rec,loop:false,speed:1};
-    POSE[k]=t=>CANIM.sample(anim,Math.max(0,+t||0));
-    return k; },
-  reload(){ const was=this.active; if(was) this.set(false); this.keys=this.all().map(c=>[c,this.make(c)]); if(was) this.set(true); },
-  set(on){ if(on===this.active) return; this.active=on;
-    if(!on){ for(let i=this.E.length-1;i>=0;i--){ const x=this.E[i]; if(x.had) x.o[x.k]=x.was; else delete x.o[x.k]; } this.E=[]; return; }
-    const put=(o,k,v)=>{ this.E.push({o,k,was:o[k],had:Object.prototype.hasOwnProperty.call(o,k)}); o[k]=v; };
-    for(const [c,k] of this.keys) this.assign(c,k,put); },
-  assign(c,k,put){ const set=MOVESETS[c.beast]; if(!set) return; const sl=c.input;
-    if(sl==='punch'){ const L=[...(set.punch||['jab','cross'])]; if(!L.includes(k)) L.push(k); put(set,'punch',L); put(set,'chain',true); }
-    else if(/^(qcf|qcb|ff)/.test(sl)){ put(set,'ex',{...(set.ex||{}),[sl]:k}); }
-    else put(set,sl,k); } };
-// ---------------- OFFICIAL CONTENT (OfficialContent.js, made with the Developer panel and shipped with game updates):
-// new moves, animations and balance changes that EVERY player gets — permanent, also online (matchmaking only pairs players with the same content).
-const OFFICIAL={id:'',info:null,nMoves:0,nAnims:0,nData:0,
-  apply(){ const O=window.BK_OFFICIAL; if(!O||typeof O!=='object') return; this.info=O;
-    try{ if(O.data&&typeof O.data==='object'){ const E=MODS.collect(O.data); for(const x of E) x.o[x.k]=x.v; this.nData=E.length; } }catch(e){ console.warn('official data',e); }
-    for(const c of (Array.isArray(O.moves)?O.moves:[])){ try{ if(!CMOVE.valid(c)||!MOVESETS[c.beast]) continue; const k=CMOVE.make(c); CMOVE.assign(c,k,(o,kk,v)=>{ o[kk]=v; }); this.nMoves++; }catch(e){ console.warn('official move',e); } }
-    CANIM.official=(Array.isArray(O.animations)?O.animations:[]).filter(a=>CANIM.valid(a)); this.nAnims=CANIM.official.length; CANIM.install();
-    this.id=String(O.id||'').replace(/[^A-Za-z0-9._-]/g,'').slice(0,40); if(this.id) NET_VER='3-'+this.id;
-    console.log('Official content '+(this.id||'(none)')+': '+this.nMoves+' moves, '+this.nAnims+' animations, '+this.nData+' balance changes'); } };
-CMOVE.reload();
-function gameMods(on){ if(on){ MODS.set(true); CMOVE.set(true); } else { CMOVE.set(false); MODS.set(false); } }
-// ---------------- CharacterData folder: every beast's moveset, frame data, damage and hitboxes as editable files.
-// Edits are used in offline modes only; ONLINE and GHOST matches always use the game's own data so nobody can cheat in ranked.
-const MODS={files:{},E:[],active:false,loaded:false,
-  FRAME:[['startup','start',0,120],['activeFrames','active',1,600],['recovery','rec',0,240]],
-  DMG:[['damage','dmg',0,300],['finalHitDamage','finalDmg',0,500],['hits','hits',1,60],['framesBetweenHits','gap',1,120],['hitstun','stun',0,300],['pushback','push',-200,200],['meterGain','meter',0,100]],
-  BOX:[['reach','range',0,3000],['hitHeight','h',0,1.5]],
-  num(v,lo,hi){ return typeof v==='number'&&isFinite(v)?Math.min(hi,Math.max(lo,v)):null; },
-  async load(){ if(!DEV.on||location.protocol==='file:') return; let ix=null;
-    try{ const r=await fetch('CharacterData/index.json',{cache:'no-store'}); if(r.ok) ix=await r.json(); }catch(e){}
-    if(!ix||!Array.isArray(ix.beasts)) return;
-    await Promise.all(ix.beasts.map(async b=>{ try{ const r=await fetch('CharacterData/'+encodeURIComponent(b.file),{cache:'no-store'}); if(r.ok) this.files[b.id]=await r.json(); }catch(e){ console.warn('CharacterData: could not read '+b.file+' (check the JSON for a missing comma or quote)',e); } }));
-    this.build(); this.loaded=true; this.set(true); },
-  build(){ this.E=this.collect(this.files); console.log('CharacterData: '+this.E.length+' edits'); },
-  collect(files){ const E=[], seen=new Set(), put=(o,k,v)=>{ if(!o) return; const was=o[k]; if(JSON.stringify(was)===JSON.stringify(v)) return; const id=o; if(seen.has(id+'|'+k)) return; E.push({o,k,v,was,had:Object.prototype.hasOwnProperty.call(o,k)}); };
-    for(const id in files){ const d=files[id], set=MOVESETS[+id]; if(!d||typeof d!=='object') continue;
-      const st=d.stats||{};
-      if(set){ const a=this.num(st.walkSpeed,.5,20), b=this.num(st.jumpPower,4,40), c=this.num(st.damageTakenMultiplier,.1,5); if(a!==null) put(set,'speed',a); if(b!==null) put(set,'jump',-b); if(c!==null) put(set,'armor',c);
-        for(const slot in (d.moveset||{})){ const e=d.moveset[slot]; if(!e||slot==='ex') continue;
-          if(Array.isArray(e.moves)){ const L=e.moves.filter(k=>typeof k==='string'&&MOVES[k]); if(L.length) put(set,slot,L); }
-          else if(typeof e.move==='string'&&MOVES[e.move]) put(set,slot,e.move); } }
-      for(const key in (d.moves||{})){ const m=MOVES[key], j=d.moves[key]; if(!m||!j||typeof j!=='object') continue;
-        const grp=(g,L)=>{ if(!g||typeof g!=='object') return; for(const [a,b,lo,hi] of L){ if(!(a in g)) continue; const v=this.num(g[a],lo,hi); if(v!==null) put(m,b,Math.round(v*1000)/1000); } };
-        grp(j.frameData,this.FRAME); grp(j.damage,this.DMG); grp(j.hitbox,this.BOX);
-        const hb=j.hitbox||{}; if(typeof hb.frontOnly==='boolean') put(m,'aoe',!hb.frontOnly); if(typeof hb.groundOnly==='boolean') put(m,'groundOnly',hb.groundOnly);
-        const ef=j.effects||{}; if(typeof ef.knockdown==='boolean') put(m,'kd',ef.knockdown); { const v=this.num(ef.launchHeight,0,40); if(v!==null) put(m,'launch',v?-v:0); }
-        for(const k in (j.otherProperties||{})){ const v=j.otherProperties[k], o=m[k]; if((typeof v==='number'&&isFinite(v)&&typeof o==='number')||(typeof v==='boolean'&&typeof o==='boolean')) put(m,k,v); } } }
-    // keep values that did not really change (e.g. aoe undefined vs false) out of the list
-    return E.filter(x=>!(x.was===undefined&&(x.v===false||x.v===0))); },
-  set(on){ if(!this.loaded||on===this.active) return; this.active=on;
-    for(const x of this.E){ if(on) x.o[x.k]=x.v; else if(x.had) x.o[x.k]=x.was; else delete x.o[x.k]; } } };
 const EX_INP={qcfJ:'↓↘→ + J',qcfK:'↓↘→ + K',qcbJ:'↓↙← + J',qcbK:'↓↙← + K',ffJ:'→ → + J'};
 // ---------------- Tekken-style intros & victory outros:  [seconds, pose, effect-at-start]
 const CINE={
@@ -4674,7 +4528,6 @@ function sceneFight(o){
       else { sceneSelect(o.mode); toast('🔒 Enter the cheat code again to play the boss'); return; } } }
   const S=clearScene();
   const movesM=o.mode==='moves', practice=o.mode==='practice'||o.mode==='tagprac'||movesM, replayM=o.mode==='replay', cpuvsM=o.mode==='cpuvs', versus=o.mode==='versus'||o.mode==='tagvs'||cpuvsM, online=o.mode==='online', ghostM=o.mode==='ghost', tagM=!!(o.team1&&o.team2);
-  gameMods(!(online||ghostM||(replayM&&o.rec&&o.rec.o&&/^(online|ghost)$/.test(o.rec.o.mode||''))));
   const D=DIFFS[SET.diff], NEED=replayM&&o.rec.need?o.rec.need:(online||ghostM)?2:Math.ceil(ROUNDS[SET.rounds]/2);
   PAD.p2ok=versus&&!cpuvsM;
   const NT=o.net||{}, host=!!NT.host, ls=online?NT.side:0, isCPU=i=>cpuvsM||(i===1&&versus===false&&!online&&!movesM);
@@ -4780,7 +4633,7 @@ function sceneFight(o){
     if(!online||i===ls){ const pi=online?0:i;
       if(f.mashT>0){ f.mashT--; ATK_KEYS[pi].forEach(k=>buf[k]=0); return null; }
       if(PRESSES[pi].length>=8){ PRESSES[pi].length=0; f.mashT=50; ATK_KEYS[pi].forEach(k=>buf[k]=0); callout(f,'NO SPAMMING!'); return null; } }
-    if(!f.dset&&(f.set.xI||f.set.xIf||f.set.xId||f.set.xIb||f.set.xO||f.set.xOf||f.set.xOd||f.set.xOb)){ const DK=online?(i===ls?[['i'],['o']]:[['n_i'],['n_o']]):(i===0||!versus)?[['i','vp_dp','dm_i'],['o','vp_dk','dm_o']]:[['7'],['8']]; if(take(...DK[0])) return 'xpunch'; if(take(...DK[1])) return 'xkick'; }      // extra I / O moves
+    if(!f.dset&&f.set.xI){ const DK=online?(i===ls?[['i'],['o']]:[['n_i'],['n_o']]):(i===0||!versus)?[['i','vp_dp','dm_i'],['o','vp_dk','dm_o']]:[['7'],['8']]; if(take(...DK[0])) return 'xpunch'; if(take(...DK[1])) return 'xkick'; }      // extra I / O moves
     if(f.dset){ const DK=online?(i===ls?[['i'],['o']]:[['n_i'],['n_o']]):(i===0||!versus)?[['i','vp_dp','dm_i'],['o','vp_dk','dm_o']]:[['7'],['8']]; if(take(...DK[0])) return 'dpunch'; if(take(...DK[1])) return 'dkick'; }
     if(ttfReady(i,f)&&(f.lastInp||{}).down&&take(...sp)) return 'ttf';
     if(finReady(i,f)&&(f.lastInp||{}).down&&take(...sp)) return 'finisher';
@@ -6167,8 +6020,8 @@ function sceneFight(o){
     else if(btn==='xpunch'&&st.xIb&&(f.face>0?inp.left:inp.right)){ key=st.xIb; btn='punch'; }      // ← + I
     else if(btn==='xpunch'&&st.xI==='pzDrum'&&!toward&&!inp.down) return;
     else if(btn==='xpunch'&&inp.down&&st.xId){ key=st.xId; btn='punch'; }      // ↓ + I      // belly drum only while sitting
-    else if(btn==='xpunch'){ key=(toward&&st.xIf)?st.xIf:st.xI; btn='punch'; if(!key||!MOVES[key]) return; }      // I  /  → + I
-    else if(btn==='xkick'){ const bk=f.face>0?inp.left:inp.right; key=(inp.down&&st.xOd)?st.xOd:(toward&&st.xOf)?st.xOf:(bk&&st.xOb)?st.xOb:st.xO; btn='kick'; if(!key||!MOVES[key]) return; }      // O / ↓O / →O / ←O
+    else if(btn==='xpunch'){ key=(toward&&st.xIf)?st.xIf:st.xI; btn='punch'; }      // I  /  → + I
+    else if(btn==='xkick'){ const bk=f.face>0?inp.left:inp.right; key=(inp.down&&st.xOd)?st.xOd:(toward&&st.xOf)?st.xOf:(bk&&st.xOb)?st.xOb:st.xO; btn='kick'; }      // O / ↓O / →O / ←O
     else if(f.y<-20&&st.dash&&btn==='kick'&&(f.face>0?inp.left:inp.right)){ key=st.dash; btn='dash'; }      // ← + K in the air: dash over
     else if(f.y<-20&&btn==='kick'&&toward&&st.fwd&&MOVES[st.fwd].airOK){ key=st.fwd; btn='fwd'; }      // → + K in the air (Tiger: spin kick out of the uppercut)
     else if(f.y<-20&&btn==='punch'&&inp.down&&st.low&&MOVES[st.low].airUp){ key=st.low; btn='low'; }      // ↓ + J in the air: air uppercut
@@ -6479,100 +6332,6 @@ function sceneFight(o){
       ov.textContent='Loading 3D models…'; const t0=performance.now();
       T3D.need(ids).then(()=>{ if(scene!==S) return; ov.remove(); paused=false; acc=0; go(); });
       const iv=setInterval(()=>{ if(!ov.isConnected||scene!==S){ clearInterval(iv); return; } ov.textContent='Loading 3D models… '+Math.round((performance.now()-t0)/1000)+'s'; },500); } }
-}
-
-// ---------------------------------------------------------------- DEVELOPER PANEL: choose what goes into the next update and export OfficialContent.js
-function devPanel(){ if(!DEV.on) return; sfx('tigerclaw',.5);
-  const ov=document.createElement('div'); ov.id='devp'; document.body.appendChild(ov);
-  ov.style.cssText='position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;font:14px Arial,sans-serif;color:#f3e9d2';
-  const box=document.createElement('div'); ov.appendChild(box);
-  box.style.cssText='width:min(820px,94vw);max-height:90vh;overflow:auto;background:linear-gradient(#1c170c,#0a0906);border:3px solid #5ab4ff;border-radius:16px;padding:18px 22px;box-shadow:0 0 40px rgba(90,180,255,.35)';
-  const prevKey=scene&&scene.onKey; const close=()=>{ ov.remove(); if(scene) scene.onKey=prevKey; removeEventListener('keydown',esc,true); };
-  const esc=e=>{ if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); close(); } }; addEventListener('keydown',esc,true); if(scene) scene.onKey=()=>{};
-  const raw=CANIM.raw(), lib=[...raw, ...CANIM.folder.filter(a=>!raw.some(r=>r.type===a.type&&r.name===a.name)), ...CMOVE.folder.filter(a=>!raw.some(r=>r.type===a.type&&r.name===a.name&&r.beast===a.beast))]
-    .filter(a=>CANIM.valid(a)||CMOVE.valid(a));
-  const O=OFFICIAL.info, dataFiles={}; for(const id in MODS.files){ try{ if(MODS.collect({[id]:MODS.files[id]}).length) dataFiles[id]=MODS.files[id]; }catch(e){} }
-  const nData=Object.keys(dataFiles).length;
-  const esc2=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  box.innerHTML=`<h2 style="margin:0 0 6px;font:italic 900 24px 'Arial Black',Impact,sans-serif;color:#5ab4ff">🛠 DEVELOPER PANEL</h2>
-    <div style="font-size:13px;color:#c9b994;margin-bottom:12px">Pick what every player gets in the next update, then export <b>OfficialContent.js</b>.</div>
-    <div style="background:rgba(90,180,255,.08);border:1px solid #2a4a6a;border-radius:10px;padding:10px 12px;margin-bottom:12px">
-      <b style="color:#5ab4ff">In this game now (official):</b> ${O&&O.id?`${OFFICIAL.nMoves} new moves · ${OFFICIAL.nAnims} animations · ${OFFICIAL.nData} balance changes <span style="color:#8a9ab0">(content ${esc2(O.id)}${O.made?', made '+esc2(String(O.made).slice(0,10)):''})</span>`:'nothing yet'}</div>
-    <div id="dvList"></div>
-    <label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="dvData" ${nData?'checked':'disabled'}> Include my CharacterData balance changes ${nData?'('+nData+' beast'+(nData>1?'s':'')+': '+Object.keys(dataFiles).map(i=>NAMES[i]).join(', ')+')':'(none — edit the CharacterData files first)'}</label>
-    <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="dvKeep" ${O&&O.id?'checked':'disabled'}> Keep the official content that is already in the game (same name = replaced by yours)</label>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="dvExport" style="flex:1;padding:11px;border-radius:10px;border:0;background:linear-gradient(#ffd76a,#e09a1a);color:#2a1600;font:900 15px 'Arial Black',Impact,sans-serif;cursor:pointer">EXPORT OfficialContent.js</button>
-      <button id="dvClose" style="padding:11px 18px;border-radius:10px;border:1.5px solid #5a4318;background:#1a1409;color:#f3e9d2;font-weight:700;cursor:pointer">Close</button></div>
-    <div id="dvMsg" style="margin-top:10px;font-size:13px;color:#ffe9a8"></div>
-    <div style="margin-top:12px;font-size:12.5px;line-height:1.6;color:#c9b994;border-top:1px solid #3a2a10;padding-top:10px">
-      <b style="color:#ffd76a">How players get it:</b> 1) Export. 2) Put <b>OfficialContent.js</b> in your game folder (the one you upload, next to index.html — it replaces the old file).
-      3) Open the <b>Updater</b>, type a new version (e.g. ${esc2(GAME_VERSION)}.1) and publish. Players see “update available” → <b>UPDATE NOW</b> and get your moves.
-      Online matches only pair players who have the same official content.<br>
-      <span id="dvOff" style="color:#ff8a7a;cursor:pointer;text-decoration:underline">Turn off developer mode on this PC</span></div>`;
-  const list=box.querySelector('#dvList');
-  if(!lib.length) list.innerHTML='<div style="color:#a8977a;font-size:13px">Your library is empty — make new moves and animations in the Animation Creator first.</div>';
-  lib.forEach((a,i)=>{ const isM=a.type==='beast-killer-move', d=document.createElement('label'); d.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid #33260e;border-radius:9px;margin:5px 0;background:rgba(255,255,255,.03);cursor:pointer';
-    d.innerHTML=`<input type="checkbox" data-i="${i}" ${a.enabled===false?'':'checked'}><span style="flex:1"><b>${isM?'⚔ NEW MOVE':'🎬 ANIMATION'} · ${esc2(a.name)}</b><br><small style="color:#a8977a">${isM?esc2((NAMES[a.beast]||'?')+' · '+(a.inputLabel||a.input)+' · '+((a.damage||{}).damage??'?')+' damage'):esc2('replaces “'+a.target.pose+'” · '+(a.target.beast<0?'every beast':NAMES[a.target.beast]||'?'))}</small></span>`;
-    list.appendChild(d); });
-  box.querySelector('#dvClose').onclick=close; ov.onclick=e=>{ if(e.target===ov) close(); };
-  box.querySelector('#dvOff').onclick=()=>{ if(!confirm('Turn off developer mode on this PC? (Load DEVELOPER.key again with the DLC.RAP button to turn it back on.)')) return; DEV.off(); close(); toast('Developer mode off — restart the game'); };
-  box.querySelector('#dvExport').onclick=async()=>{
-    const pick=[...list.querySelectorAll('input[type=checkbox]')].filter(c=>c.checked).map(c=>lib[+c.dataset.i]).map(a=>{ const o=JSON.parse(JSON.stringify(a)); delete o._file; o.enabled=true; return o; });
-    const keep=box.querySelector('#dvKeep').checked&&O?O:{moves:[],animations:[],data:{}};
-    const moves=new Map(), anims=new Map();
-    for(const m of (keep.moves||[])) moves.set(m.beast+'|'+m.name,m); for(const a of (keep.animations||[])) anims.set(a.name,a);
-    for(const x of pick) if(x.type==='beast-killer-move') moves.set(x.beast+'|'+x.name,x); else anims.set(x.name,x);
-    const data={...(keep.data||{})}; if(box.querySelector('#dvData').checked) Object.assign(data,dataFiles);
-    const d=new Date(), id=d.toISOString().slice(0,10).replace(/-/g,'')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6);
-    const C={id,made:d.toISOString(),game:'Beast Killer',madeFor:GAME_VERSION,author:PROFILE.name||GAME_AUTHOR,moves:[...moves.values()],animations:[...anims.values()],data};
-    const txt='/* Beast Killer — OFFICIAL CONTENT ('+id+'): '+C.moves.length+' new moves, '+C.animations.length+' animations, '+Object.keys(data).length+' beasts with balance changes.\n   Made with the Developer panel. Put this file next to index.html and publish a new version with the Updater. */\nwindow.BK_OFFICIAL='+JSON.stringify(C)+';\n';
-    const b=new Blob([txt],{type:'text/javascript'}), u=URL.createObjectURL(b), l=document.createElement('a'); l.href=u; l.download='OfficialContent.js'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000);
-    let saved=false; if(location.protocol.startsWith('http')){ try{ const r=await fetch('__bk/official/save',{method:'POST',headers:{'Content-Type':'text/javascript','X-BK':'1'},body:txt}); saved=r.ok; }catch(e){} }
-    box.querySelector('#dvMsg').innerHTML='✔ Exported <b>OfficialContent.js</b> — '+C.moves.length+' new moves, '+C.animations.length+' animations, '+Object.keys(data).length+' beasts with balance changes.'+(saved?'<br>Also saved next to BeastKiller.exe — restart the game to play exactly what players will get.':'')+'<br>Now copy it into your upload folder and publish with the Updater.';
-    sfx('tigerlogo1',.8); };
-}
-
-// ---------------------------------------------------------------- ANIMATION CREATOR preview (index.html?animpreview inside AnimationCreator.html)
-function sceneAnimPreview(){ const S=clearScene(); document.body.classList.add('animprev');
-  let idx=0, face=1, zoom=1.15, pose=withRest(POSE.fight(0)), stg=0, st3d=null, ghost=null, ground=true, hb=null;
-  const bgLayer=div('layer'); const setStage=id=>{ stg=id; if(window.STAGE&&STAGE.ok){ st3d=STAGE.load(id); if(!STAGE.c.isConnected) bgLayer.appendChild(STAGE.c); } };
-  setStage(0); const world=div('layer'); const sh=div('shadow',world); GLR.attach(stage);
-  const hbEl=div('',world); Object.assign(hbEl.style,{position:'absolute',border:'3px solid #ff4a3a',background:'rgba(255,60,40,.18)',borderRadius:'6px',display:'none',pointerEvents:'none'});
-  const pup=new Puppet(idx), gp=new Puppet(idx);
-  const note=text('',0,300,1280,50,30,'#fff'); note.style.cssText+=';font-style:italic;font-weight:900;text-shadow:3px 3px 0 #000';
-  const post=o=>{ try{ parent.postMessage({bkPrev:1,...o},'*'); }catch(e){} };
-  const MP=new Set(); Object.values(MOVES).forEach(m=>{ [m.pose,m.wind,m.wind2].forEach(n=>n&&MP.add(n)); });
-  const secPose=n=>!MP.has(n);                                             // stance / walk / victory poses run on seconds, move poses on frames
-  const grab=(n,len,step)=>{ const P0=POSE[n]; if(P0===undefined) return null; const W=CANIM.wrapped[n]||P0;
-    const strip=o=>{ const r={}; for(const j of CANIM.JOINTS) if(typeof o[j]==='number') r[j]=Math.round(o[j]*1000)/1000; return r; };
-    if(typeof W!=='function') return {still:true,keys:[{frame:0,joints:strip(withRest(W))}]};
-    const keys=[]; for(let f=0;f<=len;f+=step){ let v; try{ v=W(secPose(n)?f/60:f); }catch(e){ break; } if(!v) break; keys.push({frame:f,joints:strip(withRest(v))}); } return {still:false,keys,seconds:secPose(n)}; };
-  const info=i=>{ const s=setOf(i), L=[], seen=new Set(), add=(label,k)=>{ const m=MOVES[k]; if(!m||seen.has(k)) return; seen.add(k); L.push({key:k,label,name:m.name||k,wind:m.wind||null,pose:m.pose||null,len:(m.start|0)+(m.active|0)+(m.rec|0),data:JSON.parse(JSON.stringify({start:m.start,active:m.active,rec:m.rec,dmg:m.dmg,stun:m.stun,push:m.push,meter:m.meter,range:m.range,h:m.h,hits:m.hits,gap:m.gap,finalDmg:m.finalDmg,kd:!!m.kd,launch:m.launch||0,vx:m.vx||0,hop:m.hop||0,aoe:!!m.aoe,groundOnly:!!m.groundOnly,proj:m.proj&&typeof m.proj==='object'?{speed:m.proj.speed,count:m.proj.count,color:m.proj.color}:null,custom:!!m.custom}))}); };
-    const SL=[['punch','J'],['low','↓J'],['lowBack','↙J'],['fwdPunch','→J'],['backPunch','←J'],['kick','K'],['fwd','→K'],['dash','←K'],['dashDown','↓K'],['air','Air J/K'],['special','O (special)'],['xI','U'],['xIf','→U'],['xId','↓U'],['xIb','←U'],['xO','I'],['xOf','→I'],['xOd','↓I'],['xOb','←I']];
-    for(const [sl,lab] of SL){ const v=s[sl]; if(Array.isArray(v)) v.forEach((k,j)=>add(lab+' '+(j+1),k)); else if(v) add(lab,v); } if(s.ex) for(const e in s.ex) add(e,s.ex[e]);
-    const cine=[]; const C=CINE[i]; if(C) [...(C.intro||[]),...(C.outro||[])].forEach(x=>{ if(x&&POSE[x[1]]!==undefined&&!cine.includes(x[1])) cine.push(x[1]); });
-    const slots={}; for(const k of CMOVE.SLOTS){ const v=/^(qcf|qcb|ff)/.test(k)?(s.ex||{})[k]:s[k]; slots[k]=Array.isArray(v)?v.map(x=>MOVES[x]?MOVES[x].name:x):v&&MOVES[v]?MOVES[v].name:null; }
-    return {idx:i,moves:L,cine,slots}; };
-  const common=['fight','idle','walk','jumpUp','jumpDown','hit','block','ko','rise','win','roar','crouch','dash','down'].filter(n=>POSE[n]!==undefined);
-  const beasts=NAMES.map((n,i)=>({idx:i,name:n,color:COLOR[i]})).filter(b=>b.name!=='Random'&&MOVESETS[b.idx]&&!(MOVESETS[b.idx].empty));
-  addEventListener('message',e=>{ const d=e.data; if(!d||!d.bkEd||scene!==S) return;
-    if(d.t==='beast'&&typeof d.idx==='number'){ idx=d.idx; pup.setChar(idx); gp.setChar(idx); if(d.costume!==undefined) pup.costume=gp.costume=d.costume|0; post({t:'info',...info(idx)}); }
-    else if(d.t==='pose'&&d.joints) pose=withRest(d.joints);
-    else if(d.t==='ghost') ghost=d.joints?withRest(d.joints):null;
-    else if(d.t==='view'){ if(d.face) face=d.face; if(d.zoom) zoom=d.zoom; if(typeof d.stage==='number') setStage(d.stage); if(typeof d.ground==='boolean') ground=d.ground; }
-    else if(d.t==='hitbox') hb=d.box||null;
-    else if(d.t==='grab'){ post({t:'grabbed',req:d.req,name:d.name,data:grab(d.name,Math.min(600,d.len||60),d.step||2)}); } });
-  S.frame=(dt,sec)=>{ const cam={x:640,y:GROUND-170,z:zoom}; GLR.cam=[cam.x,cam.y,cam.z,0];
-    world.style.transform=`translate(640px,360px) scale(${cam.z}) translate(${-cam.x}px,${-cam.y}px)`;
-    if(st3d) STAGE.draw(sec,cam,[0,0]); GLR.clear();
-    if(ghost){ gp.blend(ghost,1); gp.draw(640,GROUND,.62,face,{alpha:.28,bright:1.4}); }
-    pup.blend(pose,1); pup.draw(640,GROUND,.62,face,{});
-    Object.assign(sh.style,{left:(640-60)+'px',top:(GROUND-11)+'px',display:ground?'':'none'});
-    if(hb){ const k=.62/SCALE, R=hb.reach*k, V=(hb.ground?40:170)*k, x0=hb.aoe?640-R:face>0?640:640-R, w=hb.aoe?R*2:R; Object.assign(hbEl.style,{display:'',left:x0+'px',width:w+'px',top:(GROUND-V)+'px',height:V+'px',opacity:hb.on?1:.25,borderStyle:hb.on?'solid':'dashed'}); } else hbEl.style.display='none';
-    note.textContent=T3D.wants(idx)&&!T3D.has(idx)?'Loading 3D model…':''; };
-  post({t:'ready',beasts,common,stages:(window.STAGE&&STAGE.ok&&STAGE_IDS?STAGE_IDS.length:1),joints:CANIM.JOINTS,rest:REST,version:GAME_VERSION});
-  post({t:'info',...info(idx)});
 }
 
 window.BK_ERRS=window.BK_ERRS||[];
